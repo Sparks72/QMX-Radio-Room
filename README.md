@@ -2,6 +2,8 @@
 
 *Browser-based control for the QRP Labs QMX transceiver (formerly "QMX-new-GUI" / "QRM Fusion"). An independent program, not made by QRP Labs.*
 
+**▶ Live demo: [sparks72.github.io/QMX-Radio-Room](https://sparks72.github.io/QMX-Radio-Room/)**: runs in Chrome or Edge, nothing to install. Connect your QMX by USB for full control.
+
 
 ![GitHub Pages](https://img.shields.io/github/deployments/Sparks72/QMX-Radio-Room/github-pages?label=GitHub%20Pages)
 ![GitHub last commit](https://img.shields.io/github/last-commit/Sparks72/QMX-Radio-Room)

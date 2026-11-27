@@ -1,5 +1,7 @@
 # Radio Room for QMX (formerly QRM Fusion Tabbed) – changes
 
+**▶ Live demo: [sparks72.github.io/QMX-Radio-Room](https://sparks72.github.io/QMX-Radio-Room/)**: runs in Chrome or Edge, nothing to install. Connect your QMX by USB for full control.
+
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
 ## Radio tab: new layout
