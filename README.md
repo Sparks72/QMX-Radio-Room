@@ -415,14 +415,14 @@ The live demo runs entirely in your browser - no installation required! You can 
 
 ### File Structure
 ```
-QMX+ Interface/
-├── index.html           # Main application
-├── screenshot1.png      # Interface overview
-├── screenshot2.png      # Advanced features
-├── README.md           # This documentation
-└── .github/
-    └── workflows/
-        └── pages.yml    # GitHub Pages deployment
+QMX-Radio-Room/
+├── index.html           # Radio Room for QMX (the whole program)
+├── screenshot1.png      # The Radio tab
+├── README.md            # This documentation
+├── QMX-User-Manual.md   # User manual
+├── CHANGES.md           # What's new
+├── LICENSE              # Apache 2.0
+└── lame.min.js          # Optional: add for MP3 recording (without it, WAV)
 ```
 
 ## Technical Details
