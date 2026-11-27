@@ -7413,6 +7413,7 @@ queueFrequencySend() {
                     if (this.connected) {
                         // while the dial is moving, read only the radio's LCD (so the frequency follows the dial)
                         // and the S-meter; the slower status commands wait until tuning stops
+                        if (this.bandProbe) return;      // reading the band table: keep the line quiet
                         if (Date.now() < (this.tuningBusyUntil || 0)) { await this.sendCommand('LC'); await this.sendCommand('SM'); return; }
                         await this.sendCommand('IF');
                         await this.sendCommand('LC');
@@ -7558,6 +7559,7 @@ setBandFrequency(band) {
                     this.startConnectionHealthCheck();
                     await this.initializeRadio();
                     this.startPolling();
+                    this.detectBands();          // show only the bands this QMX has
                     return true;
                 } catch (error) {
                     this.logCAT(`Connection failed: ${error.message}`, 'error');
@@ -7567,9 +7569,56 @@ setBandFrequency(band) {
                 }
             }
 
+            // Ask one QMX menu value (the MM command) and wait for its answer.
+            // Resolves the value, null if the radio says "?" (no such item), undefined if it doesn't answer.
+            queryMM(path, timeout = 400) {
+                return new Promise(resolve => {
+                    let timer;
+                    const done = v => { clearTimeout(timer); resolve(v); };
+                    timer = setTimeout(() => { if (this._mmWait === done) { this._mmWait = null; resolve(undefined); } }, timeout);
+                    this._mmWait = done;
+                    this.sendCommand('MM' + path);
+                });
+            }
+
+            // Read the radio's band table (16 slots, as the Backup & Restore app does) and show only
+            // the band buttons this QMX has: QMX 80-20 m, QMX 60-15 m, QMX+ 160-6 m and so on.
+            async detectBands() {
+                if (this.bandProbe) return;
+                this.bandProbe = true;
+                const found = [];
+                let answered = false;
+                try {
+                    await new Promise(r => setTimeout(r, 150));      // let the last poll replies arrive
+                    for (let i = 0; i < 16 && this.connected; i++) {
+                        const v = await this.queryMM(`Band config.|Band name (m)[${i}]`);
+                        if (v === undefined) { if (!answered) break; else continue; }   // no answer at all: older firmware
+                        answered = true;
+                        const m = parseInt(v, 10);
+                        if (m > 0 && !found.includes(m)) found.push(m);
+                    }
+                } catch (e) {
+                    console.warn('Band detection failed:', e);
+                } finally {
+                    this.bandProbe = false;
+                }
+                if (!found.length) { this.logCAT('Could not read the band table; showing all bands', 'info'); this.showBands(null); return; }
+                this.showBands(found);
+                this.logCAT(`Bands on this QMX: ${found.slice().sort((a, b) => b - a).map(b => b + 'm').join(', ')}`, 'info');
+            }
+
+            // Show only the given bands (metres); null shows them all
+            showBands(list) {
+                this.supportedBands = list;
+                document.querySelectorAll('.band-btn[data-band]').forEach(b => {
+                    b.style.display = !list || list.includes(parseInt(b.dataset.band, 10)) ? '' : 'none';
+                });
+            }
+
             async disconnectSerial() {
                 try {
                     this.connected = false;
+                    this.showBands(null);          // next radio may have other bands
                     if (this.port) {
                         await this.sendCommand('QB1');
                     }
@@ -7731,6 +7780,12 @@ setBandFrequency(band) {
 
  processResponse(response) {
             this.logCAT(response, 'rx');
+            // a menu (MM) query is waiting for its answer
+            if (this._mmWait && (response.startsWith('MM') || response === '?')) {
+                const done = this._mmWait; this._mmWait = null;
+                done(response === '?' ? null : response.slice(2));
+                return;
+            }
             
             if (response.startsWith('IF')) {
                 this.parseIfResponse(response.substring(2));
