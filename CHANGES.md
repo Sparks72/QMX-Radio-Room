@@ -111,3 +111,4 @@ The program is now called **Radio Room for QMX** (file `Radio_Room_for_QMX.html`
 ## 27 Nov 2026
 
 - **Baud rate box removed:** the QMX connects as a USB virtual COM port, so a baud rate doesn't apply and data moves at USB speed (thanks to Hans G0UPL for pointing this out). The Serial panel is now called **Connection** and just says "QMX by USB". Chrome still needs a number to open a serial port, so the program passes one quietly; the QMX ignores it.
+- **Audio spectrum fills with the passband:** in the Audio view only the receive filter's passband carries anything, so the view now spans just that, plus a sliver either side: about 500 Hz in CW, 2.6 kHz in USB/LSB, 2.9 kHz in DIGI, and the 3 kHz above the carrier in AM. The level range is set from inside the passband, with the top of the noise on the baseline, so only real signals stand up. The I/Q 48 kHz view is unchanged; use it to watch the wider band.

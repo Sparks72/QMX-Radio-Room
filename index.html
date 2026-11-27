@@ -15004,15 +15004,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const W = spec.width, H = spec.height, dataSpan = d.n * d.binHz, dataCentre = d.f0 + dataSpan / 2;
 
             if (d.kind !== st.kind) { st.kind = d.kind; st.viewCenter = null; st.smooth = null; shiftWaterfall(1e9); }
-            st.span = d.kind === 'iq' ? dataSpan : dataSpan * 1.12;   // audio view: a little room around the passband
+            // audio view: only the receive filter's passband carries anything, so it fills the width
+            // (AM audio is 0–3 kHz above the carrier: both sidebands land on the same audio)
+            const [pbL, pbH] = d.kind !== 'iq' && q.mode === 'AM' ? [d.dial, d.dial + 3000] : passband(d.dial);
+            st.span = d.kind === 'iq' ? dataSpan : (pbH - pbL) * 1.08;
             let centre = st.viewCenter;
-            if (centre === null) centre = dataCentre;
+            if (d.kind !== 'iq') centre = (pbL + pbH) / 2;
+            else if (centre === null) centre = dataCentre;
             else if (d.kind === 'iq') {
                 // fixed scale with a moving line; re-centre when the dial nears an edge or jumps away
                 const margin = st.span * 0.1;
                 if (d.dial < centre - st.span / 2 + margin || d.dial > centre + st.span / 2 - margin ||
                     Math.abs(dataCentre - centre) > st.span * 0.75) centre = dataCentre;
-            } else centre = dataCentre;                 // audio view follows the dial
+            }
             if (st.viewCenter !== null && centre !== st.viewCenter) {
                 shiftWaterfall(Math.round((st.viewCenter - centre) / st.span * wf.width));
                 st.smooth = null;
@@ -15026,12 +15030,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 const v = raw[x], s = st.smooth[x];
                 st.smooth[x] = isNaN(v) ? NaN : isNaN(s) ? v : s * 0.55 + v * 0.45;
             }
-            // automatic levels: noise floor near the bottom, strongest signal near the top
-            const vals = []; for (let x = 0; x < W; x += 2) if (!isNaN(st.smooth[x])) vals.push(st.smooth[x]);
+            // automatic levels: noise floor near the bottom, strongest signal near the top.
+            // Audio view: judge only inside the passband.
+            const audio = d.kind !== 'iq';
+            const xa = audio ? Math.max(0, Math.floor(freqToX(pbL, W))) : 0, xb = audio ? Math.min(W, Math.ceil(freqToX(pbH, W))) : W;
+            const vals = []; for (let x = xa; x < xb; x += 2) if (!isNaN(st.smooth[x])) vals.push(st.smooth[x]);
             if (vals.length > 8) {
                 vals.sort((a, b) => a - b);
                 const noise = vals[Math.floor(vals.length * 0.3)], peak = vals[vals.length - 1];
-                const tf = noise - 12, tt = Math.max(noise + 40, peak + 8);
+                // audio view: the top of the noise sits on the baseline, so only real signals stand up
+                const noiseTop = vals[Math.floor(vals.length * 0.9)];
+                const tf = audio ? noiseTop : noise - 12, tt = Math.max((audio ? noiseTop : noise) + 40, peak + 8);
                 st.floor += (tf - st.floor) * 0.05; st.top += (tt - st.top) * 0.05;
             }
 
