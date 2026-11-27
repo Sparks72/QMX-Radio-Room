@@ -2038,10 +2038,9 @@ SOFTWARE.
         <div class="radio-grid">
             <div class="radio-cell" id="radio-c-serial">
                 <div class="panel" id="serialPanel">
-                <h3>Serial</h3>
+                <h3>Connection</h3>
                 <div class="control-group">
-                    <label>Baud Rate</label>
-                    <select id="baudRate"><option value="115200" selected>115200</option></select>
+                    <p style="margin:0;font-size:0.85em;opacity:0.8;line-height:1.4">QMX by USB<br><span style="font-size:0.9em">(virtual COM port)</span></p>
                 </div>
                 <button id="connectBtn" class="btn btn-primary" style="margin-top:10px;">Connect</button>
             
@@ -4781,7 +4780,6 @@ console.log('Freq:',freqMHz);
                 const btn = document.getElementById('connectBtn');
                 const statusDot = document.getElementById('statusDot');
                 const statusText = document.getElementById('statusText');
-                const baudDropdown = document.getElementById('baudRate');
                 if (this.connected) {
                     btn.textContent = 'Disconnect';
                     btn.classList.remove('btn-primary');
@@ -4789,7 +4787,6 @@ console.log('Freq:',freqMHz);
                     statusDot.classList.add('connected');
                     statusText.textContent = 'CONNECTED';
                     statusText.className = 'status-text connected';
-                    baudDropdown.disabled = true;
                 } else {
                     btn.textContent = 'Connect Serial';
                     btn.classList.remove('btn-danger');
@@ -4797,7 +4794,6 @@ console.log('Freq:',freqMHz);
                     statusDot.classList.remove('connected');
                     statusText.textContent = 'DISCONNECTED';
                     statusText.className = 'status-text disconnected';
-                    baudDropdown.disabled = false;
                 }
             }
 
@@ -7536,11 +7532,11 @@ setBandFrequency(band) {
                         return false;
                     }
 
-                    const selectedBaud = parseInt(document.getElementById('baudRate').value);
-                    
                     this.port = await navigator.serial.requestPort();
+                    // Chrome's Web Serial needs a baud rate to open a port, but the QMX is a USB
+                    // virtual COM port: the number is ignored and data moves at USB speed.
                     await this.port.open({ 
-                        baudRate: selectedBaud,
+                        baudRate: 115200,
                         dataBits: 8,
                         stopBits: 1,
                         parity: 'none',
@@ -7554,7 +7550,7 @@ setBandFrequency(band) {
 					if (this.sounds) this.sounds.connect();
                     this.lastCommandTime = Date.now();
                     this.updateConnectionStatus();
-                    this.logCAT(`Serial connected at ${selectedBaud} baud`, 'rx');
+                    this.logCAT('Connected to the QMX by USB', 'rx');
                     await this.sendCommand('QB0');
                     await this.sendCommand('Q90'); 
                     

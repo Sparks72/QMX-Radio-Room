@@ -107,3 +107,7 @@ Version 1 showed four errors at start-up. Each came from code wiring up a dialog
 ## Renamed: Radio Room for QMX — 27 Nov 2026
 
 The program is now called **Radio Room for QMX** (file `Radio_Room_for_QMX.html`), after the ship's radio room. The name is shown in the browser tab, in the heading ("RADIO ROOM — for the QRP Labs QMX") and on the LCD at start-up. Share My Setup now saves `radio-room-setup.json`, and setup files saved under the old name (QMX Fusion) still load. Saved settings, layouts, logs and memories carry over unchanged.
+
+## 27 Nov 2026
+
+- **Baud rate box removed:** the QMX connects as a USB virtual COM port, so a baud rate doesn't apply and data moves at USB speed (thanks to Hans G0UPL for pointing this out). The Serial panel is now called **Connection** and just says "QMX by USB". Chrome still needs a number to open a serial port, so the program passes one quietly; the QMX ignores it.

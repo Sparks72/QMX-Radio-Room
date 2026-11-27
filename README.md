@@ -51,8 +51,8 @@ The live demo runs entirely in your browser - no installation required! You can 
 ## GETTING STARTED
 
 **Connection**
-- Select baud rate (default: 115200)
-- Click "Connect" to establish serial connection
+- Connect the QMX by USB (it appears as a virtual COM port; no baud rate to set)
+- Click "Connect" and choose the QMX in the browser's list
 - Green status dot = connected
 - Audio streaming and radio control are independent
 
@@ -367,8 +367,8 @@ The live demo runs entirely in your browser - no installation required! You can 
 - Disable echo cancellation in device settings
 
 **Connection Problems**
-- Try different baud rates
 - Reconnect USB cable
+- Close any other program using the QMX's COM port (only one program can use it at a time)
 - Check serial port permissions
 - Green status dot confirms connection
 

@@ -76,7 +76,7 @@ The QMX Transceiver Interface is a comprehensive web-based control application f
 4. The interface will load with the default panel layout
 
 ### First Connection
-1. Select the appropriate baud rate (usually 115200)
+1. Connect the QMX by USB. It appears as a virtual COM port, so there is no baud rate to set
 2. Click "Connect Serial" button
 3. Select your QMX device from the browser's device list
 4. Wait for "CONNECTED" status indication
@@ -117,12 +117,11 @@ The interface is organized into three main columns:
 ## Connection Setup
 
 ### Serial Connection
-1. **Baud Rate Selection**: Choose 115200 (standard for QMX)
-2. **Connect Button**: Click to establish connection
-3. **Status Indicators**: 
+1. **Connect Button**: Click to establish the connection. The QMX is a USB virtual COM port, so there is no baud rate to choose
+2. **Status Indicators**: 
    - Green dot = Connected
    - Red dot = Disconnected
-4. **Auto-initialization**: Radio settings are automatically synchronized
+3. **Auto-initialization**: Radio settings are automatically synchronized
 
 ### Connection Health
 - The interface monitors connection health
@@ -448,7 +447,7 @@ Required and optional fields:
 **Problem**: Cannot connect to radio
 - Verify USB cable connection
 - Check radio is powered on
-- Try different baud rate
+- Close any other program using the QMX's COM port (only one program can use it at a time)
 - Restart browser and try again
 
 **Problem**: Frequent disconnections
