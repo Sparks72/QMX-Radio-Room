@@ -43,7 +43,7 @@ The live demo runs entirely in your browser - no installation required! You can 
 
 **Main Interface: the Radio tab**
 ![Main Interface](screenshot1.png)
-*The Radio tab: LCD frequency display, multi-scale meter (S-meter needle, power and SWR markers), I/Q spectrum and waterfall around the dial, band buttons and the main tuning dial*
+*The Radio tab: LCD like frequency display, multi-scale meter (S-meter needle, power and SWR markers), I/Q spectrum and waterfall around the dial, band buttons and the main tuning dial*
 
 
 
@@ -68,7 +68,7 @@ The live demo runs entirely in your browser - no installation required! You can 
 - Variable speed tuning: Tune fast for automatic 10x step increase
 
 **Direct Entry**
-- Click LCD display to open frequency input modal
+- Click Frequency display to open frequency input modal
 - Choose format: MHz / kHz / Hz
 - Use keypad or type directly
 - Press Enter or click "Set"
