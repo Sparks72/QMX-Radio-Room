@@ -27,7 +27,7 @@ Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 - The scale shows real radio frequencies, in the QMX display style (14,312,00).
 - **Audio** view: the receiver's audio across about 3.2 kHz, shown as radio frequency for USB, LSB, CW and Digi.
 - **I/Q 48 kHz** view: 48 kHz of the band. The scale stays put while a yellow line follows the dial, and the view re-centres when the dial nears an edge.
-- **Click-to-tune** on the spectrum or waterfall. Clicking a station in the I/Q view tunes to it and switches back to normal audio.
+- **Click-to-tune** on the spectrum or waterfall. Clicking a station in the I/Q view tunes to it, and the view stays at 48 kHz (see the 27 Nov entry).
 - Hovering shows the frequency under the mouse.
 - The levels set themselves automatically, and the receive passband is shaded.
 - **Audio | I/Q 48 kHz** and **Start/Stop** buttons are in the Spectrum panel header.
@@ -112,3 +112,4 @@ The program is now called **Radio Room for QMX** (file `Radio_Room_for_QMX.html`
 
 - **Baud rate box removed:** the QMX connects as a USB virtual COM port, so a baud rate doesn't apply and data moves at USB speed (thanks to Hans G0UPL for pointing this out). The Serial panel is now called **Connection** and just says "QMX by USB". Chrome still needs a number to open a serial port, so the program passes one quietly; the QMX ignores it.
 - **Audio spectrum fills with the passband:** in the Audio view only the receive filter's passband carries anything, so the view now spans just that, plus a sliver either side: about 500 Hz in CW, 2.6 kHz in USB/LSB, 2.9 kHz in DIGI, and the 3 kHz above the carrier in AM. The level range is set from inside the passband, with the top of the noise on the baseline, so only real signals stand up. The I/Q 48 kHz view is unchanged; use it to watch the wider band.
+- **Click-to-tune keeps the I/Q view:** clicking a station in the I/Q 48 kHz view used to switch back to the Audio view, which looked like a bug. That dated from before the PC receiver existed. Now the click just tunes: the 48 kHz overview stays, and the PC receiver plays the station at once. Press AUDIO to hear the radio's own audio instead.

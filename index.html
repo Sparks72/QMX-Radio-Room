@@ -15118,7 +15118,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left;
             st.hoverX = e.currentTarget === spec ? Math.round(x) : Math.round(x / r.width * spec.width);
             hoverEl.textContent = fmtFreq(xToFreq(x, r.width)) +
-                (clickTune.checked ? (q.spectrumMode === 'iq' ? '  (click to tune and listen)' : '  (click to tune)') : '');
+                (clickTune.checked ? (q.spectrumMode === 'iq' ? '  (click to tune; the PC receiver plays it)' : '  (click to tune)') : '');
         }
         function onLeave() { st.hoverX = null; hoverEl.textContent = 'Hover over the spectrum to read frequency'; }
         function onClick(e) {
@@ -15132,19 +15132,9 @@ document.addEventListener('DOMContentLoaded', () => {
             q.updateDisplay();
             q.setFrequencyAndRestoreGain(f);
             if (typeof q.logCAT === 'function') q.logCAT(`Click-to-tune: ${fmtMHz(f)} MHz`, 'info');
-            // From the I/Q overview, picking a station drops back to normal audio so it can be heard
-            if (q.spectrumMode === 'iq' && modeSel) {
-                modeSel.value = 'audio';
-                q.spectrumMode = 'audio';
-                if (q.isAudioStreaming) {
-                    q.stopAudioStream().then(() => setTimeout(() => q.startAudioStream(), 250));
-                } else if (q.connected) {
-                    q.sendCommand('Q90');
-                }
-                syncControls();
-                hoverEl.textContent = `Tuned to ${fmtFreq(f)}, back to audio`;
-                if (typeof q.logCAT === 'function') q.logCAT('Left I/Q mode to listen on the selected frequency', 'info');
-            }
+            // In the I/Q view the overview stays: the PC receiver plays the station on the dial.
+            // (Press AUDIO to hear the radio's own audio instead.)
+            if (q.spectrumMode === 'iq') hoverEl.textContent = `Tuned to ${fmtFreq(f)}; the PC receiver is playing it`;
         }
         for (const cv of [spec, wf]) {
             cv.addEventListener('mousemove', onMove);
