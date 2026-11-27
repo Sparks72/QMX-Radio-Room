@@ -1,9 +1,11 @@
-# QMX Interface with new GUI and Spectrum Display
+# Radio Room for QMX
+
+*Browser-based control for the QRP Labs QMX transceiver (formerly "QMX-new-GUI" / "QRM Fusion"). An independent program, not made by QRP Labs.*
 
 
-![GitHub Pages](https://img.shields.io/github/deployments/Sparks72/QMX-new-GUI/github-pages?label=GitHub%20Pages)
-![GitHub last commit](https://img.shields.io/github/last-commit/Sparks72/QMX-new-GUI)
-![GitHub repo size](https://img.shields.io/github/repo-size/Sparks72/QMX-new-GUI)
+![GitHub Pages](https://img.shields.io/github/deployments/Sparks72/QMX-Radio-Room/github-pages?label=GitHub%20Pages)
+![GitHub last commit](https://img.shields.io/github/last-commit/Sparks72/QMX-Radio-Room)
+![GitHub repo size](https://img.shields.io/github/repo-size/Sparks72/QMX-Radio-Room)
 ![License](https://img.shields.io/badge/license-Amateur%20Radio-blue)
 ![Browser Support](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge%20%7C%20Opera-green)
 
@@ -11,9 +13,22 @@
 
 A comprehensive web-based control interface for the QMX QRP transceiver, providing advanced features for amateur radio operators including CAT control, audio streaming, spectrum analysis, and automated tuning capabilities.
 
+## 🆕 What's new in Radio Room
+
+- **Radio tab like a transceiver front panel:** large LCD frequency display, band buttons and main tuning dial.
+- **Multi-scale analogue meter:** the needle shows the S-meter; power out and SWR have sliding markers with peak hold. SWR sits on a green / orange / red colour band, and the power scale can be 5 W or 12 W (for 8 × BS170).
+- **Spectrum and waterfall in real radio frequencies:** an audio view (about 3 kHz) or an I/Q view (48 kHz band scope). Click a station to tune to it.
+- **PC receiver in I/Q mode** (USB, LSB, CW, Digi, AM).
+- **Day / night display:** dim red or amber for night operating, a brightness slider, and an optional automatic switch at set times.
+- **Direct frequency entry:** click the frequency display, or just start typing digits.
+- **Share My Setup:** save your layout and settings to a small file for someone else to load.
+- **Works offline as a single file.**
+
+The full list of changes is in [CHANGES.md](CHANGES.md).
+
 ## 🌐 Live Demo
 
-**[Try the Live Demo Here](https://sparks72.github.io/QMX-new-GUI/)**
+**[Try the Live Demo Here](https://sparks72.github.io/QMX-Radio-Room/)**
 The live demo runs entirely in your browser - no installation required! You can explore the full interface even without a connected radio. For full functionality, connect your QMX transceiver via USB.
 
 ### Quick Demo Instructions
@@ -300,9 +315,8 @@ The live demo runs entirely in your browser - no installation required! You can 
 - Auto-mutes during voice recording
 
 **Power Out**
-- 0-5.0W (QRP)
-- Displays in watts
-- Color coded: green → yellow → red
+- Shown on the analogue meter's PO scale (5 W or 12 W, chosen in the meter header)
+- SWR is shown below it on a green / orange / red colour band
 
 ---
 
@@ -322,17 +336,8 @@ The live demo runs entirely in your browser - no installation required! You can 
 
 ## ZOOM & FULLSCREEN
 
-**Zoom Controls** (top right)
-- **+/-**: Zoom in/out (50%-200%)
-- **Reset**: Return to 100%
-- **Fit**: Auto-fit to window
-- **⛶**: Toggle fullscreen
-
-**Keyboard Shortcuts**
-- Ctrl + Plus: Zoom in
-- Ctrl + Minus: Zoom out
-- Ctrl + 0: Reset zoom
-- F11: Toggle fullscreen
+- Use the browser's own zoom: **Ctrl + Plus**, **Ctrl + Minus**, **Ctrl + 0** to reset
+- **F11**: fullscreen
 
 ---
 
@@ -389,6 +394,11 @@ The live demo runs entirely in your browser - no installation required! You can 
 - Lock panels during operation
 
 ---
+
+## Third-party code
+
+- **SortableJS 1.15.7** (panel dragging), MIT licence, built into `index.html` with its licence notice.
+- **lamejs** (MP3 recording), LGPL-3.0, *optional*. Put `lame.min.js` next to `index.html` to record MP3. Without it, recordings are saved as WAV, which any free audio program can convert. Based on LAME, [lame.sourceforge.net](https://lame.sourceforge.net).
 
 ## Development
 

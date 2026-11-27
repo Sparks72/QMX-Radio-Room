@@ -1,0 +1,107 @@
+# Radio Room for QMX (formerly QRM Fusion Tabbed) – changes
+
+Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
+
+## Radio tab: new layout
+
+- The tab is now a fixed grid laid out like a transceiver front panel.
+  - Top row: Serial, Mode, VFO & Transmit, a large frequency display, and a meter.
+  - Below: Gain, Autotune, Spectrum and Waterfall, Band, and Main Tuning.
+- The connection status and clock now sit at the top of the VFO & Transmit panel.
+- The Controls panel is renamed **Gain**, with its knobs stacked in one column.
+- The Tuning Step panel is renamed **Autotune**. The Step box has moved under the tuning knob.
+- **Panels Unlocked** has moved to the right-hand end of the tab bar.
+- Panels can still be dragged between the boxes of the grid, and the arrangement is saved.
+- **Quick Controls** has moved to the top of the Audio & DSP tab, since most of its knobs repeat those on the Radio tab.
+
+## New analogue meter
+
+- An amber analogue meter with **Signal**, **SWR** and **Power** scales.
+- It uses the S-meter, SWR and power readings the program already receives over CAT.
+- The chosen scale is remembered.
+
+## New spectrum and waterfall
+
+- The scale shows real radio frequencies, in the QMX display style (14,312,00).
+- **Audio** view: the receiver's audio across about 3.2 kHz, shown as radio frequency for USB, LSB, CW and Digi.
+- **I/Q 48 kHz** view: 48 kHz of the band. The scale stays put while a yellow line follows the dial, and the view re-centres when the dial nears an edge.
+- **Click-to-tune** on the spectrum or waterfall. Clicking a station in the I/Q view tunes to it and switches back to normal audio.
+- Hovering shows the frequency under the mouse.
+- The levels set themselves automatically, and the receive passband is shaded.
+- **Audio | I/Q 48 kHz** and **Start/Stop** buttons are in the Spectrum panel header.
+- An **I/Q offset** box (default 12,000 Hz) sets where the dial sits relative to the centre of the I/Q band.
+
+## PC receiver in I/Q mode
+
+- In I/Q mode the QMX sends no demodulated audio. The PC now demodulates the station at the dial itself, for USB, LSB, CW (at the set pitch), Digi and AM.
+- It uses an FFT filter that suppresses the opposite sideband by about 100 dB, plus automatic gain.
+- The AF Gain knob sets the volume.
+- It replaces the old raw I-channel output.
+
+## AM mode
+
+- An **AM** button sends `MD5`, and an `MD5` reply from the radio is recognised.
+
+## Faster tuning dial
+
+- Only the latest dial position is sent, so a fast spin no longer queues up commands.
+- The AF-gain restore command is sent once, when tuning stops, instead of after every step.
+- Status polling drops to the S-meter only while the dial is moving.
+- A new **Rate** setting (1×, 2×, 4×, 8×) sets how far one turn of the dial tunes.
+
+## Share My Setup (Settings tab)
+
+- **Save settings** writes the layout, panel visibility, colours, step, dial rate, I/Q offset, meter choice and click-to-tune setting to a small `.json` file.
+- **Load settings** applies such a file and restarts the program.
+- Log, memories, callsign, messages and recent frequencies are never included.
+
+## Fixes
+
+- **I/Q mode never switched on in the radio.** The commands `Q9;1;` and `Q9;0;` became garbled; they are now `Q91` and `Q90`. Stopping an I/Q stream now puts the radio back to normal audio.
+- **START AUDIO in Quick Controls** now follows the chosen spectrum mode.
+- **The microphone permission pop-up appeared on every mode switch.** Audio and I/Q now share one input stream. It is only requested again for a different input device, and released a few seconds after Stop.
+- **The frequency box kept changing width.** The page scrollbar is now always shown, the top-row boxes no longer get scrollbars of their own, and the display lines are fixed at 16 characters. LCD symbol codes are shown as spaces.
+
+## Start-up errors fixed
+
+Version 1 showed four errors at start-up. Each came from code wiring up a dialog or button that was missing from the page, and each error stopped the rest of that setup.
+
+- **Memory system:** the memory edit dialog has been rebuilt.
+  - Memory buttons now show their stored frequencies at start-up, and Recall is the default mode.
+  - **Edit** mode and right-clicking a memory button now open the dialog: frequency, mode, band and label.
+- **CW keyer:** the CW message edit dialog has been rebuilt, with label, message and a character count.
+  - These were never switched on before and now work: CW **Export**, **Import** and **Clear All**, **Enter** to store a message, the second CW speed knob, and the second keyer-mode toggle.
+- **Panel visibility:** there is a new **⚙** button in the tab bar.
+  - It opens the Settings tab with the Panel Visibility panel showing, even if that panel was hidden; a second click hides it.
+- **Zoom controls:** this version has no zoom bar, so the setup now skips it quietly. The browser's own Ctrl +/– zoom and F11 work as before.
+
+## Not changed
+
+- The Spectrum & DSP panel, with its own small waterfall, and the S-Meter & SWR panel are still on the Audio & DSP tab.
+
+## QRM_Fusion_Tabbed3 — 26 Nov 2026
+
+- **LCD follows the tuning dial:** while the dial was turning, the app polled only the S-meter, so the large LCD (the QMX's own display, read with `LC`) froze until you stopped. It now keeps reading the LCD during tuning, about 12 times a second. The slower status commands (IF, SWR, power, keyer speed, RIT) still pause while you tune, so the link stays free for the frequency commands.
+- **No microphone request at startup:** the app used to open the microphone briefly on start, just to read the audio device names, so Chrome asked for permission before you had done anything. Now it asks only when you press Start (audio or I/Q) or the Refresh button. Until then the device lists say "(names appear when you press Start or ↻)".
+- **Audio devices remembered:** the input and output you choose are remembered by name and picked again next time, instead of always the first device in the list.
+- **Day / night display:** a new 🌙 button in the tab bar switches between **Normal**, **Night (red)** and **Night (amber)**. Night modes dim the whole screen and turn it red or amber, which keeps your night vision in a dark shack. The meter, spectrum and waterfall are included. In Settings → Theme Colors there is also a **Brightness** slider (15–100%), with a second one in the tab bar next to the 🌙 button so it is always to hand and **Night automatically** with from/to times (e.g. 20:00 to 07:00) and a choice of red or amber. Picking a mode by hand switches the automatic timer off. All of this is saved, and included in Share My Setup.
+- **Three-scale analogue meter:** the meter face now shows all three scales at once, like a multi-scale rig meter:
+  - **S-meter** on top, read by the needle (S1 to S9+60, red above S9)
+  - **Power out (PO)** under it. A small choice in the meter header sets the scale: **PO 5 W** (ticks every 0.5 W, every watt labelled) for the standard QMX, or **PO 12 W** (ticks every 0.5 W, every 2 W labelled) for a QMX with 8 BS170s. The choice is remembered and included in Share My Setup.
+  - **SWR** at the bottom, on a colour band: green from 1 to 1.5, orange from 1.5 to 3 (darker towards 3), light red to dark red from 3 to 5, dark red above
+  - SWR and power each have their own sliding **I** marker that follows the reading in real time, with a faint peak mark that holds the highest value for 1.5 s and then falls back. The markers only appear while there is an SWR or power reading, so not on receive.
+  - Readings: S-meter bottom left; SWR (with a square in its band colour) and power bottom right.
+  - The Signal / SWR / Power buttons have gone, since all three are always shown.
+  - The meter is drawn at double resolution so the small labels stay sharp.
+- **Panel moving works offline:** SortableJS, the library that drags the panels, used to be fetched from the internet at every start, always as the newest version. Version 1.15.7 is now embedded in the HTML (MIT licence, notice kept in the file), so panel moving works without internet and can't be broken by a future SortableJS release. If it were ever missing, panel moving now switches itself off quietly instead of causing an error.
+- **Unused dsp.js removed:** the program loaded the dsp.js library from the internet but never used it. All the FFT work is the program's own code.
+- **Recording without lame.min.js:** `lame.min.js` (MP3 encoder, LGPL-3.0) stays a separate file, as LAME's licence notes ask. It is now optional: next to the HTML, the Record button saves MP3 as before; without it, recordings are saved as standard WAV (16-bit, 48 kHz mono, about 5 MB per minute), which any free audio program can turn into MP3. Loud audio is now clipped cleanly instead of wrapping round into a harsh crackle.
+- **One permission pop-up when starting audio:** the first Start after opening the page asked for the microphone twice: once to read the device names, then again to open the input. Chrome doesn't remember "Allow" for a page opened from a file, so each request showed the pop-up. Now one request opens the input chosen last time and also reveals the device names.
+- **Direct frequency entry is easier to find:** clicking the frequency display always opened an entry pad, but nothing showed it. Now:
+  - The display has a hint in its corner, **"⌨ Click or type to enter a frequency"**, which brightens when the mouse is over the display. The display also glows and shows a pointing hand.
+  - **Just type:** pressing a digit anywhere (outside text fields) opens the pad with that digit already in it, so typing `7074` and Enter tunes straight there.
+  - With the keyboard, Tab to the display and press Enter or Space.
+
+## Renamed: Radio Room for QMX — 27 Nov 2026
+
+The program is now called **Radio Room for QMX** (file `Radio_Room_for_QMX.html`), after the ship's radio room. The name is shown in the browser tab, in the heading ("RADIO ROOM — for the QRP Labs QMX") and on the LCD at start-up. Share My Setup now saves `radio-room-setup.json`, and setup files saved under the old name (QMX Fusion) still load. Saved settings, layouts, logs and memories carry over unchanged.
