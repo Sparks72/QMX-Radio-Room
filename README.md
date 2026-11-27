@@ -17,7 +17,7 @@ A comprehensive web-based control interface for the QMX QRP transceiver, providi
 
 ## 🆕 What's new in Radio Room
 
-- **Radio tab like a transceiver front panel:** large LCD like frequency display, band buttons and main tuning dial.
+- **Radio tab like a transceiver front panel:** large LCD-like frequency display, band buttons and main tuning dial.
 - **Multi-scale analogue meter:** the needle shows the S-meter; power out and SWR have sliding markers with peak hold. SWR sits on a green / orange / red colour band, and the power scale can be 5 W or 12 W (for 8 × BS170).
 - **Spectrum and waterfall in real radio frequencies:** an audio view (about 3 kHz) or an I/Q view (48 kHz band scope). Click a station to tune to it.
 - **PC receiver in I/Q mode** (USB, LSB, CW, Digi, AM).
@@ -43,7 +43,7 @@ The live demo runs entirely in your browser - no installation required! You can 
 
 **Main Interface: the Radio tab**
 ![Main Interface](screenshot1.png)
-*The Radio tab: LCD like frequency display, multi-scale meter (S-meter needle, power and SWR markers), I/Q spectrum and waterfall around the dial, band buttons and the main tuning dial*
+*The Radio tab: LCD-like frequency display, multi-scale meter (S-meter needle, power and SWR markers), I/Q spectrum and waterfall around the dial, band buttons and the main tuning dial*
 
 
 
