@@ -1,4 +1,8 @@
-# QMX Transceiver Interface - User Manual
+# Radio Room for QMX - User Manual
+
+![Radio Room for QMX: the Radio tab](screenshot1.png)
+
+*The Radio tab of Radio Room for QMX (formerly QMX Transceiver Interface). See [CHANGES.md](CHANGES.md) for what's new.*
 
 ## Table of Contents
 

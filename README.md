@@ -41,13 +41,13 @@ The live demo runs entirely in your browser - no installation required! You can 
 
 ## Screenshots
 
-**Main Interface Overview**
+**Main Interface: the Radio tab**
 ![Main Interface](screenshot1.png)
-*The complete QMX+ interface showing the customizable panel layout with frequency display, tuning controls, and AutoTune Spectrum*
+*The Radio tab: LCD frequency display, multi-scale meter (S-meter needle, power and SWR markers), I/Q spectrum and waterfall around the dial, band buttons and the main tuning dial*
 
 **Advanced Features in Action**
 ![Advanced Features](screenshot2.png)
-*Spectrum analyzer, memory channels, QSO logger, and audio streaming controls in operation*
+*An earlier version: spectrum analyzer, memory channels, QSO logger and audio streaming controls*
 
 
 
