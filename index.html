@@ -6091,10 +6091,16 @@ disconnectCwDspFilterChain() {
     }
 }
 
+// The node that feeds the speakers: the main gain in Audio mode, the PC receiver in I/Q mode.
+// The CW DSP filter is slotted in between that node and the speakers, so nothing else in the
+// audio chain (spectrum, recorder, I/Q processing) is touched.
+cwDspSourceNode() {
+    return this.spectrumMode === 'iq' ? this.iqProcessorNode : this.gainNode;
+}
+
 enableCwDspProcessing() {
     if (!this.isAudioStreaming || !this.audioContext) {
-        console.log('Cannot enable CW DSP - audio not streaming');
-        return;
+        return;                                  // applied when audio starts
     }
     
     // Only enable for CW mode
@@ -6106,23 +6112,19 @@ enableCwDspProcessing() {
         return;
     }
     
+    const src = this.cwDspSourceNode();
+    if (!src) return;
     try {
-        // Disconnect existing audio routing
-        this.disconnectAudioRouting();
-        
-        // Create new DSP filter chain
-        if (!this.createCwDspFilterChain()) {
-            throw new Error('Failed to create DSP filter chain');
-        }
-        
-        // Reconnect with DSP filters in the chain
-        this.connectAudioRoutingWithDsp();
-        
+        this.disconnectCwDspFilterChain();                         // any old chain
+        try { src.disconnect(this.audioContext.destination); } catch (e) { /* was not connected */ }
+        if (!this.createCwDspFilterChain()) throw new Error('Failed to create DSP filter chain');
+        if (!this.connectCwDspFilterChain(src, this.audioContext.destination)) throw new Error('Failed to connect DSP filter chain');
         this.logCAT(`CW DSP enabled: ${this.cwBandwidth} Hz bandwidth`, 'info');
-        
     } catch (error) {
         console.error('Error enabling CW DSP:', error);
         this.logCAT(`CW DSP enable error: ${error.message}`, 'error');
+        // never leave the speakers silent: put the direct connection back
+        try { this.disconnectCwDspFilterChain(); src.connect(this.audioContext.destination); } catch (e) {}
         this.cwDspEnabled = false;
         document.getElementById('enableCwDsp').checked = false;
         this.updateCwDspStatus();
@@ -6131,14 +6133,13 @@ enableCwDspProcessing() {
 
 disableCwDspProcessing() {
     try {
-        // Disconnect DSP filter chain
         this.disconnectCwDspFilterChain();
-        
-        // Reconnect direct audio routing
-        this.connectDirectAudioRouting();
-        
-        this.logCAT('CW DSP disabled - direct audio routing restored', 'info');
-        
+        const src = this.cwDspSourceNode();
+        if (src && this.isAudioStreaming) {
+            try { src.disconnect(this.audioContext.destination); } catch (e) { /* not connected */ }
+            src.connect(this.audioContext.destination);
+        }
+        this.logCAT('CW DSP disabled - direct audio restored', 'info');
     } catch (error) {
         console.error('Error disabling CW DSP:', error);
         this.logCAT(`CW DSP disable error: ${error.message}`, 'error');
@@ -6232,6 +6233,7 @@ connectDirectAudioRouting() {
         this.compressorNode.connect(this.gainNode);
         this.gainNode.connect(this.inputAnalyser);
         this.gainNode.connect(this.audioContext.destination);
+        if (this.cwDspEnabled && this.mode === 'CW') setTimeout(() => this.enableCwDspProcessing(), 0);   // keep the filter after a restart
         
         console.log('Direct audio routing connected with attenuator (no DSP)');
         
@@ -13250,7 +13252,23 @@ updateSsbDspFilters() {
     this.updateSsbDspStatus();
 }
 
+// In I/Q mode the speakers are fed by the PC receiver, not by the normal audio chain these
+// features rebuild, so switching them on there would cut the sound. Refuse politely instead.
+refuseInIqMode(label, flag, checkboxId) {
+    if (this.spectrumMode !== 'iq') return false;
+    this[flag] = false;
+    const cb = document.getElementById(checkboxId); if (cb) cb.checked = false;
+    this.logCAT(`${label} works in Audio mode only. In I/Q mode, press AUDIO first.`, 'error');
+    // show it right beside the switch, where the user is looking
+    const statusId = { enableSsbDsp: 'ssbDspStatus', enableNoiseReduction: 'nrStatus' }[checkboxId];
+    const st = statusId && document.getElementById(statusId);
+    if (st) setTimeout(() => { st.textContent = 'Audio mode only — press AUDIO on the Spectrum first'; st.style.color = '#ff9500'; }, 0);
+    else if (cb) { cb.title = 'Audio mode only — press AUDIO on the Spectrum first'; alert(`${label} works in Audio mode only.\nPress AUDIO on the Spectrum first.`); }
+    return true;
+}
+
 enableSsbDspProcessing() {
+    if (this.refuseInIqMode('SSB DSP filter', 'ssbDspEnabled', 'enableSsbDsp')) return;
     try {
         if (!this.createSsbDspFilterChain()) {
             throw new Error('Failed to create SSB DSP filter chain');
@@ -13496,6 +13514,7 @@ createNoiseReductionFilterChain() {
 }
 
 enableNoiseReduction() {
+    if (this.refuseInIqMode('Noise reduction', 'noiseReductionEnabled', 'enableNoiseReduction')) return;
     try {
         const filterChain = this.createNoiseReductionFilterChain();
         if (!filterChain) {
@@ -13627,6 +13646,7 @@ initAutoNotchControls() {
 }
 
 enableAutoNotch() {
+    if (this.refuseInIqMode('Auto notch', 'autoNotchEnabled', 'enableAutoNotch')) return;
     try {
         // Create analyser for detecting interference
         this.autoNotchAnalyser = this.audioContext.createAnalyser();
@@ -14532,6 +14552,7 @@ async startIQStream() {
         // Connect Graph
         this.inputSource.connect(this.iqProcessorNode);
         this.iqProcessorNode.connect(this.audioContext.destination); // Required for audio & chrome processing
+        if (this.cwDspEnabled && this.mode === 'CW') setTimeout(() => this.enableCwDspProcessing(), 0);   // filter the PC receiver too
         
         this.startSpectrum(); 
 
