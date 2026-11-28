@@ -1993,6 +1993,9 @@ SOFTWARE.
         .rd-hover { font-family: 'Courier New', monospace; color: var(--accent-color); text-align: right; }
         .rd-info { color: #b8c4ce; line-height: 1.35; }
         .rd-if { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; color: #b8c4ce; }
+        .rd-if-warn { color: #ff9500; font-weight: 600; white-space: nowrap; margin-left: 6px; }
+        .rd-if-warn a { color: #ffd27a; text-decoration: underline; cursor: pointer; }
+        .rd-if.rd-if-odd input { border-color: #ff9500; background: rgba(255,149,0,0.18); }
         .rd-if input { width: 68px; padding: 2px 4px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
     </style>
 </head>
@@ -2195,6 +2198,7 @@ SOFTWARE.
                         <span class="rd-info" id="rdInfo">Start the audio stream to see the band.</span>
                         <label class="rd-if" title="How far the QMX I/Q centre sits from the dial frequency">I/Q offset
                             <input type="number" id="rdIfOffset" step="1000" value="12000"> Hz</label>
+                        <span id="rdIfWarn" class="rd-if-warn" hidden>⚠ QMX uses 12000 — <a href="#" id="rdIfReset">reset</a></span>
                     </div>
                 </div>
             </div>
@@ -14894,15 +14898,30 @@ document.addEventListener('DOMContentLoaded', () => {
               infoEl = $('rdInfo'), readout = $('rdSpectrumReadout');
         const ifBox = ifInput ? ifInput.closest('.rd-if') : null;
 
-        ifInput.value = store.get('rdIfOffset', 12000);
-        q.iqIfOffset = +ifInput.value;                 // the I/Q PC receiver uses the same offset
-        ifInput.addEventListener('change', () => {
-            const v = parseInt(ifInput.value, 10);
-            ifInput.value = isNaN(v) ? 12000 : v;
+        // The QMX's I/Q band sits 12 kHz below the dial (plus the CW pitch in CW mode, added
+        // automatically). Any other value labels every signal wrongly, so it is flagged.
+        const ifWarn = $('rdIfWarn');
+        const showIfWarn = () => {
+            const odd = +ifInput.value !== 12000;
+            if (ifWarn) ifWarn.hidden = !odd;
+            if (ifBox) ifBox.classList.toggle('rd-if-odd', odd);
+            ifInput.title = odd ? 'Not the QMX value: signals in the I/Q view will be labelled at the wrong frequency' : '';
+        };
+        const setIf = v => {
+            ifInput.value = v;
             store.set('rdIfOffset', +ifInput.value);
             q.iqIfOffset = +ifInput.value;
             st.viewCenter = null;
+            showIfWarn();
+        };
+        ifInput.value = store.get('rdIfOffset', 12000);
+        q.iqIfOffset = +ifInput.value;                 // the I/Q PC receiver uses the same offset
+        showIfWarn();
+        ifInput.addEventListener('change', () => {
+            const v = parseInt(ifInput.value, 10);
+            setIf(isNaN(v) ? 12000 : v);
         });
+        $('rdIfReset')?.addEventListener('click', e => { e.preventDefault(); setIf(12000); });
 
         // dial rate: how far one turn of the tuning dial goes
         const rateSel = $('dialRate');
