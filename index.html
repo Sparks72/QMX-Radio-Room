@@ -2442,7 +2442,7 @@ SOFTWARE.
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-size: 0.8em; width: 60px;">Bandwidth:</span>
             <select id="cwBandwidth" style="flex: 1; margin: 0 8px; font-size: 0.8em;">
-                <option value="100"   selected>300 Hz (Native)</option> <!-- Changed from 300 (3.0x) to 100 (1.0x) to prevent overload -->
+                <option value="300" selected>300 Hz</option>
                 <option value="250">250 Hz</option>
                 <option value="200">200 Hz</option>
                 <option value="150">150 Hz</option>
@@ -5971,79 +5971,33 @@ createCwDspFilterChain() {
         console.error('Audio context not available for DSP filters');
         return null;
     }
-    
     try {
-        // Clear existing filters
+        // Four identical band-pass stages in a row: a real narrow CW filter with steep sides.
+        // n stages of bandwidth B0 give an overall -3 dB width of B0 * sqrt(2^(1/n) - 1),
+        // so each stage is made wider by 1/0.435 to land on the chosen bandwidth.
         this.cwDspFilters = [];
-        
-        // Calculate filter parameters
-        const centerFreq = this.targetPitch;
-        const bandwidth = this.cwBandwidth;
-        const lowCutoff = centerFreq - (bandwidth / 2);
-        const highCutoff = centerFreq + (bandwidth / 2);
-        
-        // Ensure reasonable frequency bounds
-        const finalLowCutoff = Math.max(50, lowCutoff);
-        const finalHighCutoff = Math.min(this.audioContext.sampleRate / 2 - 100, highCutoff);
-        
-        console.log(`Creating CW DSP filters: ${finalLowCutoff.toFixed(1)} - ${finalHighCutoff.toFixed(1)} Hz`);
-        
-        // Create multiple filter stages for steep rolloff without ringing
-        const filterStages = this.calculateFilterStages(bandwidth);
-        
-        // Stage 1: High-pass filter (removes low frequency noise)
-        const highpass1 = this.audioContext.createBiquadFilter();
-        highpass1.type = 'highpass';
-        highpass1.frequency.value = finalLowCutoff;
-        highpass1.Q.value = 0.7071; // Butterworth response (minimal ringing)
-        this.cwDspFilters.push(highpass1);
-        
-        // Stage 2: Low-pass filter (removes high frequency noise)
-        const lowpass1 = this.audioContext.createBiquadFilter();
-        lowpass1.type = 'lowpass';
-        lowpass1.frequency.value = finalHighCutoff;
-        lowpass1.Q.value = 0.7071; // Butterworth response
-        this.cwDspFilters.push(lowpass1);
-        
-        // For very narrow bandwidths, add additional filter stages
-        if (bandwidth <= 100) {
-            // Stage 3: Additional high-pass for steeper rolloff
-            const highpass2 = this.audioContext.createBiquadFilter();
-            highpass2.type = 'highpass';
-            highpass2.frequency.value = finalLowCutoff + 5;
-            highpass2.Q.value = 0.5; // Even gentler for narrow bandwidth
-            this.cwDspFilters.push(highpass2);
-            
-            // Stage 4: Additional low-pass for steeper rolloff
-            const lowpass2 = this.audioContext.createBiquadFilter();
-            lowpass2.type = 'lowpass';
-            lowpass2.frequency.value = finalHighCutoff - 5;
-            lowpass2.Q.value = 0.5;
-            this.cwDspFilters.push(lowpass2);
+        const { centre, q } = this.cwDspDesign();
+        for (let i = 0; i < 4; i++) {
+            const bp = this.audioContext.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = centre;
+            bp.Q.value = q;
+            this.cwDspFilters.push(bp);
         }
-        
-        if (bandwidth <= 75) {
-            // Stage 5: Bandpass filter for very narrow filtering
-            const bandpass = this.audioContext.createBiquadFilter();
-            bandpass.type = 'bandpass';
-            bandpass.frequency.value = centerFreq;
-            bandpass.Q.value = centerFreq / bandwidth * 0.8; // Conservative Q to avoid ringing
-            this.cwDspFilters.push(bandpass);
-        }
-        
-        // Gain compensation (narrow filters reduce signal level)
         this.cwDspGainNode = this.audioContext.createGain();
-        const gainCompensation = this.calculateGainCompensation(bandwidth);
-        this.cwDspGainNode.gain.value = gainCompensation;
-        
-        console.log(`Created ${this.cwDspFilters.length} DSP filter stages with ${gainCompensation.toFixed(2)}x gain compensation`);
-        
-        return true;
-        
+        this.cwDspGainNode.gain.value = this.calculateGainCompensation(this.cwBandwidth);
+        console.log(`CW DSP filter: ${this.cwBandwidth} Hz wide at ${centre} Hz (4 stages, Q ${q.toFixed(2)})`);
+        return this.cwDspFilters;
     } catch (error) {
         console.error('Error creating CW DSP filter chain:', error);
-        return false;
+        return null;
     }
+}
+
+cwDspDesign() {
+    const centre = Math.max(200, Math.min(2000, this.targetPitch || 700));
+    const bw = Math.max(30, this.cwBandwidth || 300);
+    return { centre, q: centre / (bw / 0.435) };
 }
 
 calculateFilterStages(bandwidth) {
@@ -6055,13 +6009,11 @@ calculateFilterStages(bandwidth) {
 }
 
 calculateGainCompensation(bandwidth) {
-    // Compensate for signal loss due to narrow filtering
-    // More narrow = more gain needed
+    // the band-pass stages pass the CW tone at full level; narrow settings remove a lot of
+    // noise, so they sound quieter overall: give them a small lift
     if (bandwidth >= 200) return 1.0;
-    if (bandwidth >= 150) return 1.1;
-    if (bandwidth >= 100) return 1.3;
-    if (bandwidth >= 75) return 1.5;
-    return 1.8; // 50Hz needs significant compensation
+    if (bandwidth >= 100) return 1.2;
+    return 1.4;
 }
 
 connectCwDspFilterChain(inputNode, outputNode) {
@@ -6168,39 +6120,16 @@ disableCwDspProcessing() {
 }
 
 updateCwDspFilters() {
-    if (!this.cwDspEnabled || !this.isAudioStreaming) return;
-    
+    if (!this.cwDspEnabled || !this.isAudioStreaming || !this.cwDspFilters.length) return;
     try {
-        // Smoothly update filter parameters to avoid audio artifacts
-        const centerFreq = this.targetPitch;
-        const bandwidth = this.cwBandwidth;
-        const lowCutoff = Math.max(50, centerFreq - (bandwidth / 2));
-        const highCutoff = Math.min(this.audioContext.sampleRate / 2 - 100, centerFreq + (bandwidth / 2));
-        
-        // Update filter frequencies with smooth transitions (100ms ramp)
-        const rampTime = this.audioContext.currentTime + 0.1;
-        
-        this.cwDspFilters.forEach((filter, index) => {
-            if (filter.type === 'highpass') {
-                const freq = index === 0 ? lowCutoff : lowCutoff + 5;
-                filter.frequency.linearRampToValueAtTime(freq, rampTime);
-            } else if (filter.type === 'lowpass') {
-                const freq = index === 1 ? highCutoff : highCutoff - 5;
-                filter.frequency.linearRampToValueAtTime(freq, rampTime);
-            } else if (filter.type === 'bandpass') {
-                filter.frequency.linearRampToValueAtTime(centerFreq, rampTime);
-                filter.Q.value = centerFreq / bandwidth * 0.8;
-            }
+        const { centre, q } = this.cwDspDesign();
+        const t = this.audioContext.currentTime;
+        this.cwDspFilters.forEach(f => {
+            f.frequency.setTargetAtTime(centre, t, 0.03);
+            f.Q.setTargetAtTime(q, t, 0.03);
         });
-        
-        // Update gain compensation
-        if (this.cwDspGainNode) {
-            const newGain = this.calculateGainCompensation(bandwidth);
-            this.cwDspGainNode.gain.linearRampToValueAtTime(newGain, rampTime);
-        }
-        
-        console.log(`CW DSP filters updated: ${lowCutoff.toFixed(1)} - ${highCutoff.toFixed(1)} Hz`);
-        
+        if (this.cwDspGainNode) this.cwDspGainNode.gain.setTargetAtTime(this.calculateGainCompensation(this.cwBandwidth), t, 0.03);
+        this.logCAT(`CW DSP: ${this.cwBandwidth} Hz`, 'info');
     } catch (error) {
         console.error('Error updating CW DSP filters:', error);
     }
@@ -14450,11 +14379,15 @@ iqDemodBlock(iData, qData, out, fs) {
     // demodulate + AGC; the AF gain knob is the volume
     const vol = Math.pow(Math.max(0, Math.min(100, this.volumeLevel ?? 75)) / 100, 2) * 1.5;
     const target = 0.25, maxGain = 4000;
+    // RF gain knob: in I/Q mode the radio's own RF gain can't act on the raw samples, so the
+    // PC receiver applies it before its AGC. 63 dB (the default) = unchanged.
+    const rf = Math.pow(10, ((this.actualRfGainLevel ?? 63) - 63) / 20);
     for (let n = 0; n < N; n++) {
         const yr = d.wRe[N + n] / M, yi = -d.wIm[N + n] / M;
         let s;
         if (pb.am) { const a = Math.hypot(yr, yi); d.amDc += (a - d.amDc) * 0.0005; s = a - d.amDc; }
         else s = yr * 2;
+        s *= rf;
         const as = Math.abs(s);
         d.env = as > d.env ? d.env + (as - d.env) * 0.02 : d.env * 0.99993;
         const g = Math.min(maxGain, target / (d.env + 1e-9));
