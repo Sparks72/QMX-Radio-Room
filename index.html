@@ -4743,6 +4743,7 @@ document.getElementById('vfoSwap').addEventListener('click', async () => {
 		}
 
            setBandFrequency(band) {
+    this.repairBandFrequency(band);
     if (this.lastFrequencies[band]) {
         this.frequency = this.lastFrequencies[band];
         this.updateDisplay();
@@ -5432,12 +5433,28 @@ if (cwSpeedKnob) {
                 }
             }
             
+            // A stored frequency that isn't inside its band (saved under the wrong band by older
+            // versions) is replaced by the band's default, so the band button always changes band.
+            repairBandFrequency(band) {
+                const DEFAULTS = { '160': 1830000, '80': 3550000, '60': 5354000, '40': 7030000, '30': 10116000, '20': 14060000,
+                                   '17': 18086000, '15': 21060000, '12': 24906000, '10': 28060000, '6': 50090000 };
+                const f = this.lastFrequencies[band];
+                if (DEFAULTS[band] && (!f || this.getBandFromFrequency(f / 1e6) !== String(band))) {
+                    this.lastFrequencies[band] = DEFAULTS[band];
+                    try { localStorage.setItem('qmxLastFrequencies', JSON.stringify(this.lastFrequencies)); } catch (e) {}
+                }
+            }
+
             saveLastFrequency() {
                 if (this.saveFreqTimeout) {
                     clearTimeout(this.saveFreqTimeout);
                 }
                 this.saveFreqTimeout = setTimeout(() => {
-                    this.lastFrequencies[this.band] = this.frequency;
+                    // file the frequency under the band it really belongs to (this.band can be stale,
+                    // e.g. at start-up before the radio has reported where it is)
+                    const b = this.getBandFromFrequency(this.frequency / 1e6);
+                    if (!b) return;                          // outside the amateur bands: don't store
+                    this.lastFrequencies[b] = this.frequency;
                     localStorage.setItem('qmxLastFrequencies', JSON.stringify(this.lastFrequencies));
                 }, 1000); // Save 1 second after tuning stops
             }
@@ -7513,6 +7530,7 @@ queueFrequencySend() {
 
 // Modify setBandFrequency to add animation:
 setBandFrequency(band) {
+    this.repairBandFrequency(band);
     if (this.lastFrequencies[band]) {
         this.frequency = this.lastFrequencies[band];
         
