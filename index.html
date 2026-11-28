@@ -14382,6 +14382,12 @@ provideActualRfGainKeyFeedback() {
 // This picks out the station on the dial: mix it down, filter it to the
 // passband for the current mode (overlap-save FFT filter), demodulate, AGC.
 // The dial sits iqIfOffset Hz above the centre of the I/Q band (same as the display).
+// In CW mode the QMX adds its CW pitch (sidetone) to that offset, so the band sits
+// 12 kHz + pitch below the dial; in the other modes it is just the 12 kHz.
+iqOffsetEffective() {
+    const base = Number.isFinite(this.iqIfOffset) ? this.iqIfOffset : 12000;
+    return base + (this.mode === 'CW' ? (this.targetPitch || 700) : 0);
+}
 iqDemodPassband() {
     const pitch = this.targetPitch || 700;
     switch (this.mode) {
@@ -14416,7 +14422,7 @@ iqDemodBlock(iData, qData, out, fs) {
     }
     const d = this.iqd, N = d.N, M = d.M;
     const pb = this.iqDemodPassband();
-    const offset = Number.isFinite(this.iqIfOffset) ? this.iqIfOffset : 12000;
+    const offset = this.iqOffsetEffective();
     const key = `${pb.lo}|${pb.hi}|${fs}`;
     if (key !== d.key) { this.iqDemodDesign(pb.lo, pb.hi, fs); d.key = key; d.env = 0; }
     // previous block + mixed-down new block
@@ -14983,7 +14989,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const n = m.length, binHz = sr / n, norm = 2 / n;
                 const db = new Float32Array(n);
                 for (let i = 0; i < n; i++) db[i] = 20 * Math.log10(m[i] * norm + 1e-12);
-                const centre = dial - (parseInt(ifInput.value, 10) || 0);
+                const centre = dial - q.iqOffsetEffective();   // 12 kHz, plus the CW pitch in CW mode
                 return { kind: 'iq', db, n, binHz, f0: centre - (n / 2) * binHz, dial };
             }
             const a = q.inputAnalyser;
