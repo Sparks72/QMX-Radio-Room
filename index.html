@@ -9102,8 +9102,8 @@ async startAudioStream() {
 
         this.startSpectrum(); // This just starts the drawing
         
-        this.startLevelMonitoring();
         this.isAudioStreaming = true;
+        this.startLevelMonitoring();         // after isAudioStreaming, or its first check stops the meter
         this.updateStreamingButtons();
         
         document.getElementById('audioStatusText').textContent = 'Streaming active';
@@ -9125,33 +9125,40 @@ async startAudioStream() {
 startLevelMonitoring() {
     if (!this.inputAnalyser) return;
     
-    const bufferLength = this.inputAnalyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
+    // Measure the real signal amplitude (time domain, dBFS). The old frequency-byte reading
+    // floors at -100 dB per bin, so a quiet I/Q input from the QMX read as silence (-inf).
+    const bufferLength = this.inputAnalyser.fftSize;
+    const dataArray = new Float32Array(bufferLength);
+    const FLOOR_DB = -100;                 // empty bar
+    const toPct = db => isFinite(db) ? Math.max(0, Math.min(100, (db - FLOOR_DB) / -FLOOR_DB * 100)) : 0;
     
     // Initialize clipping detection variables
     this.clipCount = 0;
     this.peakLevel = 0;
     this.peakHoldTime = 0;
     this.lastClipTime = 0;
-    const CLIP_THRESHOLD = 95; // Consider clipping at 95% of max
+    const CLIP_THRESHOLD = 99.7; // peak within ~0.3 dB of full scale
     const PEAK_HOLD_DURATION = 1500; // Hold peak for 1.5 seconds
     const CLIP_FLASH_DURATION = 300; // Flash duration in ms
     
     const updateLevel = () => {
         if (!this.isAudioStreaming) return;
         
-        this.inputAnalyser.getByteFrequencyData(dataArray);
+        this.inputAnalyser.getFloatTimeDomainData(dataArray);
         
-        // Calculate RMS level
+        // RMS and peak of the actual samples
         let sum = 0;
         let peak = 0;
         for (let i = 0; i < bufferLength; i++) {
-            sum += dataArray[i] * dataArray[i];
-            peak = Math.max(peak, dataArray[i]);
+            const v = dataArray[i];
+            sum += v * v;
+            const a = Math.abs(v);
+            if (a > peak) peak = a;
         }
         const rms = Math.sqrt(sum / bufferLength);
-        const level = (rms / 255) * 100;
-        const peakPercent = (peak / 255) * 100;
+        const dbfs = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+        const level = toPct(dbfs);
+        const peakPercent = toPct(peak > 0 ? 20 * Math.log10(peak) : -Infinity);
         
         const meter = document.getElementById('inputLevelMeter');
         const text = document.getElementById('inputLevelText');
@@ -9163,9 +9170,8 @@ startLevelMonitoring() {
             // Update meter width
             meter.style.width = `${level}%`;
             
-            // Calculate dB
-            const db = level > 0 ? (20 * Math.log10(level / 100)) : -Infinity;
-            text.textContent = isFinite(db) ? `${db.toFixed(1)} dB` : '-∞ dB';
+            // Show the real level in dBFS
+            text.textContent = isFinite(dbfs) ? `${dbfs.toFixed(1)} dBFS` : '-∞ dBFS';
             
             // Detect clipping
             const now = Date.now();
