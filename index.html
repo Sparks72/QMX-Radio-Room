@@ -421,6 +421,7 @@ SOFTWARE.
         .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--panel-bg); border-radius: 10px; }
         .status-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff4757; }
         .status-dot.connected { background: var(--accent-color); }
+        .status-dot.active { background: var(--accent-color); box-shadow: 0 0 8px var(--accent-color); }   /* audio streaming */
 
         /* Add missing styles for step size dropdown */
         .step-panel { margin-bottom: 15px; }
@@ -14513,11 +14514,16 @@ async startIQStream() {
         // Connect Graph
         this.inputSource.connect(this.iqProcessorNode);
         this.iqProcessorNode.connect(this.audioContext.destination); // Required for audio & chrome processing
+        // Input level meter: the same analyser the audio path uses, fed from the raw I/Q input
+        this.inputAnalyser = this.audioContext.createAnalyser();
+        this.inputAnalyser.fftSize = 2048;
+        this.inputSource.connect(this.inputAnalyser);
         if (this.cwDspEnabled && this.mode === 'CW') setTimeout(() => this.enableCwDspProcessing(), 0);   // filter the PC receiver too
         
         this.startSpectrum(); 
 
         this.isAudioStreaming = true;
+        this.startLevelMonitoring();         // needs isAudioStreaming already true
         this.updateStreamingButtons();
         document.getElementById('audioStatusText').textContent = 'Streaming I/Q (Native)';
         document.getElementById('audioStatusDot').classList.add('active');
