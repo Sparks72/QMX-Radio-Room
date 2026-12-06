@@ -4,6 +4,17 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## Phones and small tablets (6 Dec 2026)
+
+- On screens up to 900 px wide, Radio Room now uses a phone layout instead of the 1400 px desktop panel, which used to be cut off at the right.
+  - The Radio tab's panels are stacked in one column, in the order you use them: Connection, frequency display, VFO & Transmit, Mode, Meter, Spectrum and Waterfall, Band and Main Tuning, Gain, Autotune.
+  - The other tabs stack their columns the same way, and every tab scrolls normally.
+  - The frequency display scales to the screen width, so all 16 characters fit.
+  - Rows of buttons share the width instead of pushing the last one off the edge.
+  - In the QSO logger, the UTC time sits on its own line, so it no longer squeezes the Log QSO and Clear buttons.
+- Removed three old mobile style blocks. They began with HTML comments inside the CSS, so browsers had always ignored them.
+- The desktop layout is unchanged.
+
 ## Radio tab: new layout
 
 - The tab is now a fixed grid laid out like a transceiver front panel.
