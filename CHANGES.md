@@ -6,6 +6,8 @@ Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
 ## Phones and small tablets (6 Dec 2026)
 
+- **CAT on Android:** Chrome for Android has no usable Web Serial for USB, so on Android Radio Room now reaches the QMX over WebUSB instead (Google's web-serial-polyfill, built in). Connect the QMX with a USB-C OTG cable and tap **Connect**. The CAT log then says *Connected to the QMX by USB (WebUSB)*. On a PC nothing changes.
+
 - On screens up to 900 px wide, Radio Room now uses a phone layout instead of the 1400 px desktop panel, which used to be cut off at the right.
   - The Radio tab's panels are stacked in one column, in the order you use them: Connection, frequency display, VFO & Transmit, Mode, Meter, Spectrum and Waterfall, Band and Main Tuning, Gain, Autotune.
   - The other tabs stack their columns the same way, and every tab scrolls normally.
