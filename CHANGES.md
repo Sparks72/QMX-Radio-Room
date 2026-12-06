@@ -6,6 +6,7 @@ Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
 ## Phones and small tablets (6 Dec 2026)
 
+- **Receive audio muted on Android:** Android sends all of Chrome's sound into the QMX's USB sound card, and in DIGI mode the QMX transmits when audio arrives over USB. In I/Q mode, Radio Room's own receiver audio was loud enough to key the radio, and the phone then lost the QMX (CAT and audio both dropped). On Android, receive audio now ends in a silent stage: the displays and meters keep working, and you listen at the QMX's headphone socket. The voice keyer still sends its audio to the QMX.
 - **CAT on Android:** Chrome for Android has no usable Web Serial for USB, so on Android Radio Room now reaches the QMX over WebUSB instead (Google's web-serial-polyfill, built in). Connect the QMX with a USB-C OTG cable and tap **Connect**. The CAT log then says *Connected to the QMX by USB (WebUSB)*. On a PC nothing changes.
 
 - On screens up to 900 px wide, Radio Room now uses a phone layout instead of the 1400 px desktop panel, which used to be cut off at the right.

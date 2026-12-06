@@ -9501,6 +9501,21 @@ async enumerateAudioDevices(askPermission = true) {
 }
 
 
+// On Android, Chrome sends every sound to the QMX's USB sound card, and in DIGI mode the QMX
+// transmits when audio arrives from USB. Receive audio played by Radio Room would go straight
+// back into the radio (in I/Q mode, loud enough to key it, after which the phone loses the QMX).
+// So on Android the receive paths end in a silent stage: the displays and meters keep working,
+// nothing reaches the QMX, and you listen at the QMX's own headphone socket.
+// Transmit audio (voice keyer) uses ctx.realDestination and is not muted.
+muteRxOnAndroid(ctx) {
+    if (!/Android/i.test(navigator.userAgent) || !ctx || ctx.realDestination) return;
+    const real = ctx.destination, mute = ctx.createGain();
+    mute.gain.value = 0; mute.connect(real);
+    Object.defineProperty(ctx, 'destination', { value: mute, configurable: true });
+    ctx.realDestination = real;
+    if (!this._androidMuteLogged) { this._androidMuteLogged = true; this.logCAT('Android: receive audio is not played by the phone (it would go into the QMX). Listen at the QMX headphone socket.', 'info'); }
+}
+
 async startAudioStream() {
     // --- Safety check to ensure radio is in normal audio mode ---
     if (this.connected) {
@@ -9520,6 +9535,7 @@ async startAudioStream() {
         this.logCAT('Starting audio stream...', 'info');
         
         this.audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+        this.muteRxOnAndroid(this.audioContext);
         
         if (this.audioContext.state === 'suspended') {
             await this.audioContext.resume();
@@ -11408,7 +11424,7 @@ async playVoiceMessage() {
         this.voiceKeyer.playbackNode.buffer = audioBuffer;
         
         // Connect to output (speakers)
-        this.voiceKeyer.playbackNode.connect(this.audioContext.destination);
+        this.voiceKeyer.playbackNode.connect(this.audioContext.realDestination || this.audioContext.destination);   // TX audio: never through the Android receive mute
         
         // Handle playback end
         this.voiceKeyer.playbackNode.onended = () => {
@@ -14917,6 +14933,7 @@ async startIQStream() {
         else if (!this.selectedInputDevice) this.selectedInputDevice = 'default';
 
         this.audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+        this.muteRxOnAndroid(this.audioContext);
         if (this.audioContext.state === 'suspended') {
             await this.audioContext.resume();
         }
