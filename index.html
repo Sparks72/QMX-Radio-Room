@@ -1988,7 +1988,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 6 Dec 2026 (3)
+            for the QRP Labs QMX · version 6 Dec 2026 (4)
         </p>
     </div>
 	
@@ -2177,6 +2177,7 @@ SOFTWARE.
                         <span class="rd-info" id="rdInfo">Start the audio stream to see the band.</span>
                         <label class="rd-if" title="How far the QMX I/Q centre sits from the dial frequency">I/Q offset
                             <input type="number" id="rdIfOffset" step="1000" value="12000"> Hz</label>
+                        <label class="rd-if" title="Flatten the noise floor in I/Q mode: takes out the broad hump the QMX makes at the I/Q centre and the roll-off at the edges. Narrow signals are left as they are."><input type="checkbox" id="rdIqFlat"> Flat</label>
                         <span id="rdIfWarn" class="rd-if-warn" hidden>⚠ QMX uses 12000 — <a href="#" id="rdIfReset">reset</a></span>
                     </div>
                 </div>
@@ -14926,6 +14927,42 @@ iqDemodBlock(iData, qData, out, fs) {
     }
 }
 
+// ── I/Q floor flattening (the "Flat" tickbox under the waterfall) ─────────
+// The QMX's own noise makes a broad hump at the I/Q centre (about 2 kHz wide, worse on the high
+// bands), and the edges of the 48 kHz band roll off. Learn the shape of the noise floor and take
+// it out, so the display shows flat noise with the signals on it. The floor is a low percentile
+// over about 560 Hz of spectrum, so narrow signals (and the steady lines of a comb) don't count
+// towards it and are left as they are: only broad bumps are removed. Display only; the receiver
+// audio is not touched.
+iqFlatten(mag) {
+    const N = mag.length, STEP = 4, HALF = 12, G = Math.floor(N / STEP);
+    let f = this._iqFl;
+    if (!f || f.raw.length !== N) {
+        f = this._iqFl = { raw: new Float32Array(N), base: new Float32Array(N), pts: new Float32Array(G + 1), tmp: new Float32Array(2 * HALF), n: 0, ready: false };
+        for (let k = 0; k < N; k++) f.raw[k] = 20 * Math.log10(mag[k] + 1e-12);
+    }
+    const raw = f.raw;
+    for (let k = 0; k < N; k++) raw[k] += (20 * Math.log10(mag[k] + 1e-12) - raw[k]) * 0.15;
+    if (!f.ready || f.n++ % 3 === 0) {
+        const pts = f.pts, tmp = f.tmp;
+        for (let g = 0; g <= G; g++) {
+            const c = Math.min(N - HALF, Math.max(HALF, g * STEP));
+            tmp.set(raw.subarray(c - HALF, c + HALF)); tmp.sort();
+            pts[g] = tmp[HALF >> 1];                                 // 25th percentile
+        }
+        const mid = Float32Array.from(pts.subarray(G >> 3, G - (G >> 3))).sort(), ref = mid[mid.length >> 1];
+        const b = f.base;
+        for (let k = 0; k < N; k++) {
+            const x = k / STEP, g0 = Math.min(G - 1, Math.floor(x)), t = x - g0;
+            const corr = Math.max(-15, Math.min(30, pts[g0] + (pts[g0 + 1] - pts[g0]) * t - ref));
+            b[k] = f.ready ? b[k] + (corr - b[k]) * 0.1 : corr;
+        }
+        f.ready = true;
+    }
+    const b = f.base;
+    for (let k = 0; k < N; k++) mag[k] *= Math.pow(10, -b[k] / 20);
+}
+
 async startIQStream() {
     this.logCAT('Starting I/Q Stream (Native FFT + Audio)...', 'info');
 
@@ -15039,6 +15076,7 @@ async startIQStream() {
                 const destIdx = (i < half) ? (i + half) : (i - half);
                 this.spectrumData[destIdx] = mag;
             }
+            if (this._iqFlat !== false) this.iqFlatten(this.spectrumData);
         };
         
         // Connect Graph
@@ -15391,6 +15429,13 @@ document.addEventListener('DOMContentLoaded', () => {
             setIf(isNaN(v) ? 12000 : v);
         });
         $('rdIfReset')?.addEventListener('click', e => { e.preventDefault(); setIf(12000); });
+        // Flat: flatten the I/Q noise floor (on by default)
+        const flatBox = $('rdIqFlat');
+        q._iqFlat = store.get('rdIqFlat', true);
+        if (flatBox) {
+            flatBox.checked = q._iqFlat;
+            flatBox.addEventListener('change', () => { q._iqFlat = flatBox.checked; q._iqFl = null; store.set('rdIqFlat', q._iqFlat); });
+        }
 
         // dial rate: how far one turn of the tuning dial goes
         const rateSel = $('dialRate');
@@ -15810,7 +15855,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SETUP_KEYS = [
         'qmxTabbedPanelLayout', 'qmxPanelVisibility',
         'qmx_theme_color', 'qmx_panel_bg_color', 'qmx_panel_opacity',
-        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdPowerMax', 'rdClickTune',
+        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdIqFlat', 'rdPowerMax', 'rdClickTune',
         'qmx_display_mode', 'qmx_display_bright', 'qmx_display_auto', 'qmx_night_from', 'qmx_night_to', 'qmx_night_style'
     ];
     const FORMAT = 'Radio Room for QMX setup';
