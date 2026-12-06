@@ -1988,7 +1988,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 6 Dec 2026 (2)
+            for the QRP Labs QMX · version 6 Dec 2026 (3)
         </p>
     </div>
 	
@@ -8113,44 +8113,56 @@ setBandFrequency(band) {
             }
 
             async startReading() {
-                try {
-                    let buffer = '';
-                    while (this.connected && this.reader) {
-                        try {
-                            const { value, done } = await this.reader.read();
-                            if (done) {
-                                this.logCAT('Hardware disconnected', 'error');
-                                this.handleHardwareDisconnect();
-                                break;
-                            }
-                            const text = new TextDecoder().decode(value);
-                            buffer += text;
+                // Reads CAT replies. A single USB read error is not a disconnect: over WebUSB on a phone
+                // the link can hiccup (for example while Android opens the QMX's sound card), and the port
+                // then offers a fresh stream. Only give up when the port has really gone.
+                let buffer = '', errors = 0;
+                const dec = new TextDecoder();
+                const gone = (err) => {
+                    const t = String((err && (err.message || err.name)) || err || '');
+                    return (err && (err.name === 'NetworkError' || err.code === 19)) ||
+                           /device has been lost|port is not open|disconnected|NotFoundError/i.test(t);
+                };
+                while (this.connected && this.port) {
+                    let rd;
+                    try {
+                        if (!this.reader) {
+                            const rs = this.port.readable;
+                            if (!rs) throw new Error('The port is not open');
+                            this.reader = rs.getReader();
+                        }
+                        rd = this.reader;
+                        while (this.connected && this.reader === rd) {
+                            const { value, done } = await rd.read();
+                            if (done) break;
+                            errors = 0;
+                            buffer += dec.decode(value, { stream: true });
                             this.lastCommandTime = Date.now();
                             while (buffer.includes(';')) {
                                 const end = buffer.indexOf(';');
                                 const response = buffer.substring(0, end);
                                 buffer = buffer.substring(end + 1);
-                                if (response.trim()) {
-                                    this.processResponse(response.trim());
-                                }
-                            }
-                        } catch (readError) {
-                            if (readError.name === 'NetworkError' || 
-                                readError.message.includes('device has been lost') ||
-                                readError.message.includes('The port is not open') ||
-                                readError.code === 19) {
-                                this.logCAT('Hardware disconnected during read', 'error');
-                                this.handleHardwareDisconnect();
-                                break;
-                            } else {
-                                this.logCAT(`Read error: ${readError.message}`, 'error');
+                                if (response.trim()) this.processResponse(response.trim());
                             }
                         }
-                    }
-                } catch (error) {
-                    this.logCAT(`Reader stream error: ${error.message}`, 'error');
-                    if (this.connected) {
-                        this.handleHardwareDisconnect();
+                        if (!this.connected) break;
+                        // stream ended: try a fresh one, unless the radio has gone
+                        try { rd.releaseLock(); } catch (e) { }
+                        if (this.reader === rd) this.reader = null;
+                        if (++errors > 5) { this.logCAT('Hardware disconnected', 'error'); this.handleHardwareDisconnect(); break; }
+                        this.logCAT('USB read stream restarted (a brief USB hiccup), carrying on', 'info');
+                        await new Promise(r => setTimeout(r, 100));
+                    } catch (readError) {
+                        if (!this.connected) break;
+                        try { if (rd) rd.releaseLock(); } catch (e) { }
+                        if (this.reader === rd) this.reader = null;
+                        if (gone(readError) || ++errors > 5) {
+                            this.logCAT('Hardware disconnected during read', 'error');
+                            this.handleHardwareDisconnect();
+                            break;
+                        }
+                        this.logCAT(`USB read hiccup (${String(readError && readError.message || readError)}), carrying on`, 'info');
+                        await new Promise(r => setTimeout(r, 100));
                     }
                 }
             }
@@ -8167,16 +8179,25 @@ setBandFrequency(band) {
                     this.lastCommandTime = Date.now();
                     return true;
                 } catch (error) {
-                    if (error.name === 'NetworkError' || 
-                        error.message.includes('device has been lost') ||
-                        error.message.includes('The port is not open') ||
-                        error.code === 19) {
+                    const t = String((error && (error.message || error.name)) || error || '');
+                    if ((error && (error.name === 'NetworkError' || error.code === 19)) ||
+                        /device has been lost|The port is not open/i.test(t)) {
                         this.logCAT('Hardware disconnected during command', 'error');
                         this.handleHardwareDisconnect();
-                    } else {
-                        this.logCAT(`Send error: ${error.message}`, 'error');
+                        return false;
                     }
-                    return false;
+                    // a USB hiccup: get a fresh writer and try once more
+                    try {
+                        try { this.writer.releaseLock(); } catch (e) { }
+                        this.writer = this.port.writable.getWriter();
+                        await this.writer.write(new TextEncoder().encode(command + ';'));
+                        this.logCAT(command, 'tx');
+                        this.lastCommandTime = Date.now();
+                        return true;
+                    } catch (e2) {
+                        this.logCAT(`Send error: ${t}`, 'error');
+                        return false;
+                    }
                 }
             }
 
