@@ -1988,7 +1988,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 6 Dec 2026 (4)
+            for the QRP Labs QMX · version 8 Dec 2026
         </p>
     </div>
 	
@@ -15645,10 +15645,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (d.kind !== 'iq') centre = (pbL + pbH) / 2;
             else if (centre === null) centre = dataCentre;
             else if (d.kind === 'iq') {
-                // fixed scale with a moving line; re-centre when the dial nears an edge or jumps away
+                // the scale stays put while the line follows the dial inside the I/Q window. When the QMX
+                // moves its I/Q window (it retunes as you tune), the view follows at once, so the window
+                // always fills the width instead of leaving a growing black strip on one side
                 const margin = st.span * 0.1;
                 if (d.dial < centre - st.span / 2 + margin || d.dial > centre + st.span / 2 - margin ||
-                    Math.abs(dataCentre - centre) > st.span * 0.75) centre = dataCentre;
+                    Math.abs(dataCentre - centre) > Math.max(d.binHz, st.span * 0.005)) centre = dataCentre;
             }
             if (st.viewCenter !== null && centre !== st.viewCenter) {
                 shiftWaterfall(Math.round((st.viewCenter - centre) / st.span * wf.width));

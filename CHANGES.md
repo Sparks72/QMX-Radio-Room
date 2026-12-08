@@ -4,6 +4,10 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## Waterfall fix (8 Dec 2026)
+
+- **I/Q view no longer goes black at one side while tuning:** when you tuned, the QMX moved its 48 kHz I/Q window with the dial, but the view kept its old scale until the dial came near an edge. Part of the spectrum and waterfall then showed no data and stayed black, and the black strip grew the further you tuned (reported on 80 m, tuning down towards 3500 kHz). The view now follows the I/Q window as soon as it moves, so the band always fills the width, and the waterfall history shifts sideways with it so old signals stay lined up with the scale.
+
 ## Phones and small tablets (6 Dec 2026)
 
 - **Flat (I/Q mode):** a new **Flat** tickbox under the waterfall, on by default. It learns the shape of the noise floor and takes it out, so the broad hump the QMX makes at the I/Q centre and the roll-off at the band edges become plain, even noise. Narrow signals, and steady lines such as a comb of birdies, are left at full strength. Display only: the receiver audio is not touched. Saved with **Share My Setup**.
