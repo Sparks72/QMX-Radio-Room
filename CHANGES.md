@@ -4,6 +4,12 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## S-meter reads correctly (9 Dec 2026, 5)
+
+- **The S-meter read far too low:** a signal that filled the QMX's own S-meter showed only about S5. The radio reports its S-meter in dB above S0 (6 dB per S-unit, S9 = 54 dB), but the app treated the number as part of a 0 to 255 scale. Both meters and the Quick Controls reading now use the radio's own scale: 24 dB reads S4, 54 dB reads S9, 74 dB reads S9+20.
+- The S-meter on the Audio & DSP tab now has the same printed scale as the Radio tab, up to S9+60. Before, it ended at S9.
+- The reading is as accurate as the radio's: in the QMX, the S-meter level depends on the RF gain set for each band in the Band Configuration.
+
 ## 160 m stays for good (9 Dec 2026, 4)
 
 - **160 m could still disappear after connecting a QMX+**, when the radio's answer for the first band slot got lost on the USB line. The band buttons are now generous: a QMX+ (160 m or 6 m found, or 7 or more bands) always gets all its bands; if any slot does not answer clearly on a plain QMX, no band is hidden; and every band found once, or seen on the radio, is remembered for next time.
