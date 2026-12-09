@@ -1906,6 +1906,23 @@ SOFTWARE.
         .rd-if-warn { color: #ff9500; font-weight: 600; white-space: nowrap; margin-left: 6px; }
         .rd-if-warn a { color: #ffd27a; text-decoration: underline; cursor: pointer; }
         .rd-if.rd-if-odd input { border-color: #ff9500; background: rgba(255,149,0,0.18); }
+        .vfo-grid3 { grid-template-columns: repeat(3, 1fr) !important; }
+        .vfo-grid3 .btn { padding-left: 2px; padding-right: 2px; }
+        #tuneBtn.tuning { background: #c0392b; border-color: #ff6b5b; color: #fff; animation: tunePulse 1s ease-in-out infinite; }
+        @keyframes tunePulse { 50% { box-shadow: 0 0 14px rgba(255,80,60,0.9); } }
+        #splitBtn.on { background: #b8860b; border-color: #ffd24a; color: #111; }
+        #dualRxBtn.on { background: #8e44ad; border-color: #e08cff; color: #fff; }
+        .rd-zoom { align-items: center; }
+        .rd-zoom-lbl { min-width: 30px; text-align: center; font: bold 0.68em 'Courier New', monospace; color: #fff; padding: 0 2px; }
+        .rd-zoom-btn { background: rgba(0,0,0,0.3); color: #c9d3dc; border: 0; padding: 2px 9px; cursor: pointer; font: bold 0.85em/1.3 'Segoe UI', sans-serif; }
+        .rd-zoom-btn:hover:not(:disabled) { background: rgba(255,255,255,0.12); color: #fff; }
+        .rd-zoom-btn:disabled { opacity: 0.35; cursor: default; }
+        .rd-sub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: #e08cff; }
+        .rd-sub[hidden] { display: none; }
+        #radioWaterfallPanel .rd-info { flex: 1 1 auto; min-width: 0; }
+        .rd-sub select { min-width: 128px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(224,140,255,0.5); border-radius: 4px; font: inherit; padding: 1px 3px; }
+        .rd-sub input[type=range] { width: 70px; accent-color: #e08cff; }
+        .fit-toggle.on { background: var(--accent-color); color: #08130d; }
         .rd-if input { width: 68px; padding: 2px 4px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
     </style>
     <style id="phone-layout">
@@ -1988,7 +2005,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 8 Dec 2026
+            for the QRP Labs QMX · version 9 Dec 2026
         </p>
     </div>
 	
@@ -2010,6 +2027,7 @@ SOFTWARE.
             <input type="range" id="tabBright" min="15" max="100" step="5" value="100" aria-label="Screen brightness"></label>
         <button type="button" class="btn" id="nightModeToggle" title="Display: Normal → Night (red) → Night (amber)" aria-label="Day or night display">🌙</button>
         <button type="button" class="btn" id="panelSettingsToggle" title="Show or hide the Panel Visibility settings" aria-label="Panel visibility settings">⚙</button>
+        <button type="button" class="btn fit-toggle" id="fitToggle" title="Fit the whole radio into the window, so there is nothing to scroll">⤢ Fit</button>
         <button class="btn" id="panelLockToggle"><span id="lockIcon">🔓</span> <span id="lockText">Panels Unlocked</span></button>
     </div>
 
@@ -2052,15 +2070,16 @@ SOFTWARE.
                     <div id="currentTime"></div>
                 </div>
                 <h3>VFO &amp; Transmit</h3>
-                <div class="controls-grid">
+                <div class="controls-grid vfo-grid3">
                     <button class="btn btn-primary" id="vfoA">VFO A</button> 
                     <button class="btn btn-secondary" id="vfoB">VFO B</button>
+                    <button class="btn btn-secondary" id="splitBtn" title="Split: receive on VFO A, transmit on VFO B (FR0 + FT1)">SPLIT</button>
                     <button class="btn btn-secondary" id="txBtn">TX</button> 
                     <button class="btn btn-primary" id="rxBtn">RX</button>
-                </div>
-                <div class="controls-grid" style="margin-top: 10px;">
+                    <button class="btn btn-secondary" id="tuneBtn" title="Tune: a steady carrier for your tuner/ATU or SWR check (switches to CW, keys down, drops back automatically). Click again or press Esc to stop.">TUNE</button>
                     <button class="btn btn-secondary" id="vfoSwap">A↔B</button>
                     <button class="btn btn-secondary" id="vfoCopy">A→B</button>
+                    <button class="btn btn-secondary" id="dualRxBtn" title="Dual receive (I/Q mode): a second PC receiver on the other VFO. Shift-click or right-click in the spectrum to put VFO B there.">DUAL RX</button>
                 </div>
             </div>
             </div>
@@ -2156,6 +2175,11 @@ SOFTWARE.
                     <h3>Spectrum
                         <span class="rd-head-tools">
                             <span class="rd-readout" id="rdSpectrumReadout"></span>
+                            <span class="rd-seg rd-zoom" role="group" aria-label="Zoom" title="Zoom the I/Q view around the dial (or use the mouse wheel over the spectrum or waterfall)">
+                                <button type="button" class="rd-zoom-btn" id="rdZoomOut" aria-label="Zoom out">−</button>
+                                <span class="rd-zoom-lbl" id="rdZoomLbl">×1</span>
+                                <button type="button" class="rd-zoom-btn" id="rdZoomIn" aria-label="Zoom in">+</button>
+                            </span>
                             <span class="rd-seg" role="group" aria-label="Spectrum source">
                                 <button type="button" class="rd-seg-btn" data-src="audio">Audio</button>
                                 <button type="button" class="rd-seg-btn" data-src="iq">I/Q 48 kHz</button>
@@ -2175,6 +2199,15 @@ SOFTWARE.
                     <canvas id="rdScaleCanvas" class="rd-scale" height="26"></canvas>
                     <div class="rd-bar">
                         <span class="rd-info" id="rdInfo">Start the audio stream to see the band.</span>
+                        <span class="rd-sub" id="rdSubBox" hidden title="Second PC receiver on the other VFO">
+                            <b id="rdSubName">RX B</b>
+                            <select id="rdSubRoute" aria-label="How to hear both receivers">
+                                <option value="split">A left · B right</option>
+                                <option value="mix">A + B both ears</option>
+                                <option value="b">B only</option>
+                            </select>
+                            <input type="range" id="rdSubVol" min="0" max="150" value="90" aria-label="Volume of the second receiver" title="Volume of the second receiver">
+                        </span>
                         <label class="rd-if" title="How far the QMX I/Q centre sits from the dial frequency">I/Q offset
                             <input type="number" id="rdIfOffset" step="1000" value="12000"> Hz</label>
                         <label class="rd-if" title="Flatten the noise floor in I/Q mode: takes out the broad hump the QMX makes at the I/Q centre and the roll-off at the edges. Narrow signals are left as they are."><input type="checkbox" id="rdIqFlat"> Flat</label>
@@ -5009,11 +5042,13 @@ document.getElementById('stepSize').addEventListener('change', (e) => {
     
     this.logCAT(`Tuning step set to ${this.originalStepSize} Hz`, 'info');
 });
+                this.initSplitDualTune();
                 document.getElementById('vfoA').addEventListener('click', async () => {
     this.selectVFO('A');
     if (this.connected) {
         await this.sendCommand('FR0');  // Select VFO A for RX
         await this.sendCommand('FT0');  // Select VFO A for TX
+        this.setSplitUi(false);
         // Request frequency update for VFO A
         await this.sendCommand('FA');
     }
@@ -5024,6 +5059,7 @@ document.getElementById('vfoB').addEventListener('click', async () => {
     if (this.connected) {
         await this.sendCommand('FR1');  // Select VFO B for RX
         await this.sendCommand('FT1');  // Select VFO B for TX
+        this.setSplitUi(false);
         // Request frequency update for VFO B
         await this.sendCommand('FB');
     }
@@ -5044,16 +5080,7 @@ document.getElementById('vfoB').addEventListener('click', async () => {
 			  
 			  
 
-document.getElementById('vfoB').addEventListener('click', async () => {
-    this.selectVFO('B');
-    if (this.connected) {
-        await this.sendCommand('FR1');
-        await this.sendCommand('FT1');
-        // Add this line to ask for the new VFO's frequency
-        await this.sendCommand('FB'); 
-    }
-
-                });
+// (a second VFO B handler used to be registered here: every click sent the commands twice)
                
 // Modify your VFO copy button click handler to include animation:
 document.getElementById('vfoCopy').addEventListener('click', async () => {
@@ -5587,6 +5614,7 @@ updateBandFromFrequency() {
     const freqMHz = this.frequency / 1000000;
     const detectedBand = this.getBandFromFrequency(freqMHz);
     
+    if (detectedBand) this.ensureBandShown(detectedBand);
     if (detectedBand && detectedBand !== this.band) {
         this.band = detectedBand;
         this.updateBandButtons();
@@ -7854,6 +7882,9 @@ queueFrequencySend() {
                         if (this.bandProbe) return;      // reading the band table: keep the line quiet
                         if (Date.now() < (this.tuningBusyUntil || 0)) { await this.sendCommand('LC'); await this.sendCommand('SM'); return; }
                         await this.sendCommand('IF');
+                        // dual receive / split: keep the other VFO's frequency up to date (about once a second)
+                        if ((this.dualRx || this.splitOn) && (this._otherVfoTick = (this._otherVfoTick || 0) + 1) % 10 === 0)
+                            await this.sendCommand(this.currentVFO === 'B' ? 'FA' : 'FB');
                         await this.sendCommand('LC');
                         await this.sendCommand('SM');
                         await this.sendCommand('SW');
@@ -8028,24 +8059,59 @@ setBandFrequency(band) {
                 if (this.bandProbe) return;
                 this.bandProbe = true;
                 const found = [];
+                const add = v => { const m = parseInt(v, 10); if (m > 0 && m <= 2200 && !found.includes(m)) found.push(m); };
                 let answered = false;
+                this._mmOrphans = [];
                 try {
-                    await new Promise(r => setTimeout(r, 150));      // let the last poll replies arrive
+                    // Let the replies to the last poll round arrive first. A stray "?" from one of them
+                    // used to be taken as the answer for slot 0 (160 m on the QMX+), and the real answer
+                    // then got lost, so 160 m disappeared after connecting.
+                    await this.waitForQuietLine(250, 1500);
                     for (let i = 0; i < 16 && this.connected; i++) {
-                        const v = await this.queryMM(`Band config.|Band name (m)[${i}]`);
+                        const path = `Band config.|Band name (m)[${i}]`;
+                        let v = await this.queryMM(path);
+                        if (v === null || (v !== undefined && !(parseInt(v, 10) > 0))) {   // "?" or odd value: ask once more
+                            await new Promise(r => setTimeout(r, 120));
+                            const again = await this.queryMM(path);
+                            if (again !== undefined) v = again;
+                        }
                         if (v === undefined) { if (!answered) break; else continue; }   // no answer at all: older firmware
                         answered = true;
-                        const m = parseInt(v, 10);
-                        if (m > 0 && !found.includes(m)) found.push(m);
+                        if (v !== null) add(v);
                     }
+                    await new Promise(r => setTimeout(r, 200));
+                    this._mmOrphans.forEach(add);             // menu answers that arrived late are still real bands
                 } catch (e) {
                     console.warn('Band detection failed:', e);
                 } finally {
                     this.bandProbe = false;
+                    this._mmOrphans = null;
                 }
                 if (!found.length) { this.logCAT('Could not read the band table; showing all bands', 'info'); this.showBands(null); return; }
                 this.showBands(found);
                 this.logCAT(`Bands on this QMX: ${found.slice().sort((a, b) => b - a).map(b => b + 'm').join(', ')}`, 'info');
+            }
+
+            // Wait until no reply has come in for `quietMs` (max `maxMs`)
+            async waitForQuietLine(quietMs, maxMs) {
+                const t0 = Date.now();
+                this._lastRx = this._lastRx || 0;
+                while (Date.now() - t0 < maxMs) {
+                    if (Date.now() - this._lastRx >= quietMs && Date.now() - t0 >= quietMs) return;
+                    await new Promise(r => setTimeout(r, 40));
+                }
+            }
+
+            // The radio is on a band whose button is hidden (band table read wrongly): show it again
+            ensureBandShown(band) {
+                if (!band || !this.supportedBands) return;
+                const m = parseInt(band, 10);
+                if (!this.supportedBands.includes(m)) {
+                    this.supportedBands.push(m);
+                    const b = document.querySelector(`.band-btn[data-band="${band}"]`);
+                    if (b) b.style.display = '';
+                    this.logCAT(`The radio is on ${band}m – showing that band button`, 'info');
+                }
             }
 
             // Show only the given bands (metres); null shows them all
@@ -8242,12 +8308,15 @@ setBandFrequency(band) {
 
  processResponse(response) {
             this.logCAT(response, 'rx');
+            this._lastRx = Date.now();
             // a menu (MM) query is waiting for its answer
             if (this._mmWait && (response.startsWith('MM') || response === '?')) {
                 const done = this._mmWait; this._mmWait = null;
                 done(response === '?' ? null : response.slice(2));
                 return;
             }
+            // a band-table answer that came after its question timed out (or after a stray "?")
+            if (this._mmOrphans && response.startsWith('MM')) { this._mmOrphans.push(response.slice(2)); return; }
             
             if (response.startsWith('IF')) {
                 this.parseIfResponse(response.substring(2));
@@ -8269,6 +8338,7 @@ console.log ('Volume received:',parseInt(response.substring(2)));
 
             } else if (response.startsWith('FA')) {
                 const freq = parseInt(response.substring(2));
+                if (freq > 0) this.vfoAFreq = freq;
                 if (!isNaN(freq) && freq > 0 && !this.isTuningAdjusting && this.currentVFO === 'A') {
                     this.frequency = freq;
                     this.updateDisplay();
@@ -8276,6 +8346,7 @@ console.log ('Volume received:',parseInt(response.substring(2)));
                 }
             } else if (response.startsWith('FB')) {
                 const freq = parseInt(response.substring(2));
+                if (freq > 0) this.vfoBFreq = freq;
                 if (!isNaN(freq) && freq > 0 && !this.isTuningAdjusting && this.currentVFO === 'B') {
                     this.frequency = freq;
                     this.updateDisplay();
@@ -14839,6 +14910,91 @@ provideActualRfGainKeyFeedback() {
 
 
 
+// ══ Split, dual receive and Tune ═══════════════════════════════════
+initSplitDualTune() {
+    const $ = id => document.getElementById(id);
+    this.dualRx = false; this.splitOn = false; this.subRxRoute = 'split'; this.subRxVol = 90;
+    try { this.subRxRoute = localStorage.getItem('rdSubRoute') || 'split'; this.subRxVol = +(localStorage.getItem('rdSubVol') || 90); } catch (e) {}
+    $('splitBtn')?.addEventListener('click', async () => {
+        if (!this.connected) { this.logCAT('Connect the radio first', 'error'); return; }
+        const on = !this.splitOn;
+        if (on) {
+            if (this.currentVFO === 'B') { this.selectVFO('A'); }
+            await this.sendCommand('FR0');      // receive on A
+            await this.sendCommand('FT1');      // transmit on B
+            await this.sendCommand('FB');
+        } else {
+            await this.sendCommand('FT0');
+        }
+        this.setSplitUi(on);
+        this.logCAT(on ? 'Split ON: receive VFO A, transmit VFO B' : 'Split OFF', 'info');
+    });
+    $('dualRxBtn')?.addEventListener('click', async () => {
+        this.dualRx = !this.dualRx;
+        $('dualRxBtn').classList.toggle('on', this.dualRx);
+        const box = $('rdSubBox'); if (box) box.hidden = !this.dualRx;
+        if (this.dualRx) {
+            this.iqd2 = null;
+            if (this.connected) await this.sendCommand(this.currentVFO === 'B' ? 'FA' : 'FB');
+            if (this.spectrumMode !== 'iq' || !this.isAudioStreaming)
+                this.logCAT('Dual RX works in I/Q mode: choose I/Q 48 kHz and press Start in the Spectrum panel', 'info');
+            else this.logCAT('Dual RX on: the second PC receiver plays the other VFO', 'info');
+        } else this.logCAT('Dual RX off', 'info');
+    });
+    const route = $('rdSubRoute'), vol = $('rdSubVol');
+    if (route) { route.value = this.subRxRoute; route.addEventListener('change', () => { this.subRxRoute = route.value; try { localStorage.setItem('rdSubRoute', route.value); } catch (e) {} }); }
+    if (vol) { vol.value = this.subRxVol; vol.addEventListener('input', () => { this.subRxVol = +vol.value; try { localStorage.setItem('rdSubVol', vol.value); } catch (e) {} }); }
+    $('tuneBtn')?.addEventListener('click', () => this.tuning ? this.stopTune() : this.startTune());
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.tuning) this.stopTune(); }, true);
+}
+setSplitUi(on) {
+    this.splitOn = !!on;
+    document.getElementById('splitBtn')?.classList.toggle('on', this.splitOn);
+}
+// Frequency of the second receiver: the VFO that is not on the dial
+subRxFrequency() {
+    const f = this.currentVFO === 'B' ? this.vfoAFreq : this.vfoBFreq;
+    return f > 0 ? f : null;
+}
+async startTune() {
+    if (!this.connected) { this.logCAT('Connect the radio first', 'error'); return; }
+    if (this.tuning) return;
+    let secs = 10; try { secs = Math.max(3, Math.min(60, +(localStorage.getItem('rdTuneSecs') || 10))); } catch (e) {}
+    this.tuning = true;
+    this.tuneRestoreMode = this.mode !== 'CW' ? this.mode : null;
+    const btn = document.getElementById('tuneBtn');
+    if (this.tuneRestoreMode) {
+        const cw = document.querySelector('.mode-btn[data-mode="CW"]');
+        if (cw) cw.click(); else await this.sendCommand('MD3');
+        await new Promise(r => setTimeout(r, 250));
+    }
+    await this.sendCommand('TX');
+    this.transmitting = true; this.updateTXStatus && this.updateTXStatus();
+    this.logCAT(`TUNE: carrier on for up to ${secs} s (click TUNE or press Esc to stop)`, 'info');
+    let left = secs;
+    btn.classList.add('tuning'); btn.textContent = `TUNE ${left}`;
+    clearInterval(this.tuneTimer);
+    this.tuneTimer = setInterval(() => {
+        left--;
+        if (left <= 0) this.stopTune(); else btn.textContent = `TUNE ${left}`;
+    }, 1000);
+}
+async stopTune() {
+    if (!this.tuning) return;
+    clearInterval(this.tuneTimer); this.tuneTimer = null;
+    this.tuning = false;
+    try { await this.sendCommand('RX'); } catch (e) {}
+    this.transmitting = false; this.updateTXStatus && this.updateTXStatus();
+    const btn = document.getElementById('tuneBtn');
+    btn.classList.remove('tuning'); btn.textContent = 'TUNE';
+    if (this.tuneRestoreMode) {
+        const m = document.querySelector(`.mode-btn[data-mode="${this.tuneRestoreMode}"]`);
+        await new Promise(r => setTimeout(r, 200));
+        if (m) m.click();
+        this.tuneRestoreMode = null;
+    }
+    this.logCAT('TUNE: carrier off', 'info');
+}
 // --- START: I/Q Spectrum Mode Functions ---
 
 // ══ PC receiver for I/Q mode ══════════════════════════════════════
@@ -14876,19 +15032,21 @@ iqDemodDesign(lo, hi, fs) {
     }
     d.fft.transform(d.hRe, d.hIm);
 }
-iqDemodBlock(iData, qData, out, fs) {
-    if (!this.iqd) {
+iqDemodBlock(iData, qData, out, fs, sub) {
+    // sub = second receiver: same chain, tuned `sub.delta` Hz away from the dial (the other VFO)
+    const slot = sub ? 'iqd2' : 'iqd';
+    if (!this[slot]) {
         const N = iData.length, M = N * 2;
-        this.iqd = { N, M, fft: new ComplexFFT(M), hRe: new Float32Array(M), hIm: new Float32Array(M),
+        this[slot] = { N, M, fft: new ComplexFFT(M), hRe: new Float32Array(M), hIm: new Float32Array(M),
                      histRe: new Float32Array(N), histIm: new Float32Array(N),
                      wRe: new Float32Array(M), wIm: new Float32Array(M),
                      key: '', phase: 0, env: 0, amDc: 0 };
     }
-    const d = this.iqd, N = d.N, M = d.M;
+    const d = this[slot], N = d.N, M = d.M;
     const pb = this.iqDemodPassband();
-    const offset = this.iqOffsetEffective();
+    const offset = this.iqOffsetEffective() + (sub ? sub.delta : 0);
     const key = `${pb.lo}|${pb.hi}|${fs}`;
-    if (key !== d.key) { this.iqDemodDesign(pb.lo, pb.hi, fs); d.key = key; d.env = 0; }
+    if (key !== d.key) { const keep = this.iqd; this.iqd = d; this.iqDemodDesign(pb.lo, pb.hi, fs); this.iqd = keep; d.key = key; d.env = 0; }
     // previous block + mixed-down new block
     d.wRe.set(d.histRe, 0); d.wIm.set(d.histIm, 0);
     const step = -2 * Math.PI * (offset + pb.shift) / fs;
@@ -14908,7 +15066,7 @@ iqDemodBlock(iData, qData, out, fs) {
     }
     d.fft.transform(d.wRe, d.wIm);
     // demodulate + AGC; the AF gain knob is the volume
-    const vol = Math.pow(Math.max(0, Math.min(100, this.volumeLevel ?? 75)) / 100, 2) * 1.5;
+    const vol = Math.pow(Math.max(0, Math.min(100, this.volumeLevel ?? 75)) / 100, 2) * 1.5 * (sub ? sub.gain : 1);
     const target = 0.25, maxGain = 4000;
     // RF gain knob: in I/Q mode the radio's own RF gain can't act on the raw samples, so the
     // PC receiver applies it before its AGC. 63 dB (the default) = unchanged.
@@ -14927,6 +15085,32 @@ iqDemodBlock(iData, qData, out, fs) {
     }
 }
 
+// ── Zoom: a finer FFT over the last 8192 samples (Blackman-Harris window) ──
+iqHiResPush(re, im) {
+    const N = 8192, B = re.length;
+    let h = this._iqHi;
+    if (!h) {
+        h = this._iqHi = { re: new Float32Array(N), im: new Float32Array(N), wr: new Float32Array(N), wi: new Float32Array(N),
+                           win: new Float32Array(N), fft: new ComplexFFT(N), fill: 0, scale: 1 };
+        let sum = 0;
+        for (let n = 0; n < N; n++) {
+            const x = 2 * Math.PI * n / (N - 1);
+            const w = 0.35875 - 0.48829 * Math.cos(x) + 0.14128 * Math.cos(2 * x) - 0.01168 * Math.cos(3 * x);
+            h.win[n] = w; sum += w;
+        }
+        h.scale = N / sum;                       // same level as the unwindowed 2048-point view
+        this.spectrumDataHi = new Float32Array(N);
+    }
+    h.re.copyWithin(0, B); h.im.copyWithin(0, B);
+    h.re.set(re, N - B); h.im.set(im, N - B);
+    h.fill = Math.min(N, h.fill + B);
+    if (h.fill < N) return;
+    for (let n = 0; n < N; n++) { h.wr[n] = h.re[n] * h.win[n]; h.wi[n] = h.im[n] * h.win[n]; }
+    h.fft.transform(h.wr, h.wi);
+    const half = N / 2, out = this.spectrumDataHi;
+    for (let i = 0; i < N; i++) out[i < half ? i + half : i - half] = Math.hypot(h.wr[i], h.wi[i]) * h.scale;
+    this.spectrumHiReady = true;
+}
 // ── I/Q floor flattening (the "Flat" tickbox under the waterfall) ─────────
 // The QMX's own noise makes a broad hump at the I/Q centre (about 2 kHz wide, worse on the high
 // bands), and the edges of the 48 kHz band roll off. Learn the shape of the noise floor and take
@@ -15016,7 +15200,7 @@ async startIQStream() {
         this.inputStream = await this.acquireInputStream(audioConstraints);
         this.inputSource = this.audioContext.createMediaStreamSource(this.inputStream);
 
-        this.iqd = null;               // fresh PC receiver state
+        this.iqd = null; this.iqd2 = null; this._iqHi = null; this.spectrumHiReady = false;   // fresh PC receiver state
         // --- SETUP NATIVE FFT ---
         const bufferSize = 2048; 
         // Ensure we use the new class:
@@ -15053,10 +15237,26 @@ async startIQStream() {
                 imag[n] = qData[n] - qAvg;
             }
 
+            // zoom view: keep the last 8192 samples for a finer FFT (about 6 Hz per bin)
+            if ((this.iqZoom || 1) >= 2) this.iqHiResPush(real, imag);
             // AUDIO OUTPUT: the PC receiver demodulates the station on the dial
             try {
-                this.iqDemodBlock(real, imag, outL, this.audioContext.sampleRate);
-                outR.set(outL);
+                const fs = this.audioContext.sampleRate;
+                this.iqDemodBlock(real, imag, outL, fs);
+                // dual receive: the second PC receiver plays the other VFO
+                const fSub = this.dualRx ? this.subRxFrequency() : null;
+                const delta = fSub ? fSub - this.frequency : 0;
+                const inWindow = fSub && Math.abs(this.iqOffsetEffective() + delta) < fs / 2 - 3500;
+                this.subRxStatus = !this.dualRx ? '' : !fSub ? 'waiting for VFO B' : inWindow ? 'ok' : 'outside the I/Q window';
+                if (inWindow) {
+                    if (!this._subBuf || this._subBuf.length !== outL.length) this._subBuf = new Float32Array(outL.length);
+                    const b = this._subBuf;
+                    this.iqDemodBlock(real, imag, b, fs, { delta, gain: (this.subRxVol ?? 90) / 100 });
+                    const r = this.subRxRoute || 'split';
+                    if (r === 'b') { outL.set(b); outR.set(b); }
+                    else if (r === 'mix') { for (let n = 0; n < b.length; n++) { const v = (outL[n] + b[n]) * 0.7; outL[n] = outR[n] = v > 1 ? 1 : v < -1 ? -1 : v; } }
+                    else outR.set(b);                          // A left, B right
+                } else outR.set(outL);
             } catch (err) {
                 outL.fill(0); outR.fill(0);
                 if (!this._iqDemodErr) { this._iqDemodErr = true; console.error('I/Q receiver:', err); }
@@ -15479,8 +15679,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const st = {
             viewCenter: null, span: null, kind: '', raw: null, smooth: null,
-            floor: -110, top: -40, hoverX: null, lastT: 0, info: '', analyserBuf: null
+            floor: -110, top: -40, hoverX: null, lastT: 0, info: '', analyserBuf: null,
+            zoom: 1, zoomKey: ''
         };
+        // zoom (I/Q view): x1 = whole 48 kHz, up to x32 = 1.5 kHz around the dial
+        const ZOOMS = [1, 2, 4, 8, 16, 32];
+        const zIn = $('rdZoomIn'), zOut = $('rdZoomOut'), zLbl = $('rdZoomLbl');
+        st.zoom = store.get('rdZoom', 1); if (!ZOOMS.includes(st.zoom)) st.zoom = 1;
+        function setZoom(z) {
+            z = Math.max(1, Math.min(32, z));
+            if (z === st.zoom) return;
+            st.zoom = z; store.set('rdZoom', z); q.iqZoom = z;
+            st.viewCenter = null; st.smooth = null; shiftWaterfall(1e9);
+            syncZoom();
+        }
+        function syncZoom() {
+            const iq = q.spectrumMode === 'iq';
+            if (zLbl) zLbl.textContent = iq ? '×' + st.zoom : '—';
+            if (zIn) zIn.disabled = !iq || st.zoom >= 32;
+            if (zOut) zOut.disabled = !iq || st.zoom <= 1;
+        }
+        q.iqZoom = st.zoom;
+        zIn?.addEventListener('click', () => setZoom(st.zoom * 2));
+        zOut?.addEventListener('click', () => setZoom(st.zoom / 2));
+        setInterval(syncZoom, 500); syncZoom();
 
         // palette: night blue -> teal -> green -> yellow -> orange -> white
         const LUT = new Uint8ClampedArray(256 * 3);
@@ -15517,7 +15739,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!q.isAudioStreaming || !q.audioContext) return null;
             const dial = Number(q.frequency) || 0, sr = q.audioContext.sampleRate || 48000;
             if (q.spectrumMode === 'iq') {
-                const m = q.spectrumData;
+                // zoomed in: the finer 8192-point FFT (about 6 Hz per bin) once it is ready
+                const m = st.zoom >= 2 && q.spectrumHiReady && q.spectrumDataHi ? q.spectrumDataHi : q.spectrumData;
                 if (!m || !m.length) return null;
                 const n = m.length, binHz = sr / n, norm = 2 / n;
                 const db = new Float32Array(n);
@@ -15636,13 +15859,21 @@ document.addEventListener('DOMContentLoaded', () => {
             if (ifBox) ifBox.style.visibility = d.kind === 'iq' ? 'visible' : 'hidden';
             const W = spec.width, H = spec.height, dataSpan = d.n * d.binHz, dataCentre = d.f0 + dataSpan / 2;
 
-            if (d.kind !== st.kind) { st.kind = d.kind; st.viewCenter = null; st.smooth = null; shiftWaterfall(1e9); }
+            if (d.kind !== st.kind || (d.kind === 'iq' && d.n !== st.lastN)) { st.kind = d.kind; st.lastN = d.n; st.viewCenter = null; st.smooth = null; shiftWaterfall(1e9); }
             // audio view: only the receive filter's passband carries anything, so it fills the width
             // (AM audio is 0–3 kHz above the carrier: both sidebands land on the same audio)
             const [pbL, pbH] = d.kind !== 'iq' && q.mode === 'AM' ? [d.dial, d.dial + 3000] : passband(d.dial);
-            st.span = d.kind === 'iq' ? dataSpan : (pbH - pbL) * 1.08;
+            const zoom = d.kind === 'iq' ? st.zoom : 1;
+            st.span = d.kind === 'iq' ? dataSpan / zoom : (pbH - pbL) * 1.08;
             let centre = st.viewCenter;
             if (d.kind !== 'iq') centre = (pbL + pbH) / 2;
+            else if (zoom > 1) {
+                // zoomed: the view follows the dial (re-centres when it gets near an edge), and never
+                // shows more than the I/Q window holds
+                const half = st.span / 2, lo = d.f0 + half, hi = d.f0 + dataSpan - half;
+                if (centre === null || d.dial < centre - half * 0.6 || d.dial > centre + half * 0.6) centre = d.dial;
+                centre = Math.max(lo, Math.min(hi, centre));
+            }
             else if (centre === null) centre = dataCentre;
             else if (d.kind === 'iq') {
                 // the scale stays put while the line follows the dial inside the I/Q window. When the QMX
@@ -15714,6 +15945,25 @@ document.addEventListener('DOMContentLoaded', () => {
             const lw = sx.measureText(label).width + 10, lx = Math.max(0, Math.min(W - lw, mx - lw / 2));
             sx.fillStyle = '#ffd24a'; sx.fillRect(lx, 1, lw, 14);
             sx.fillStyle = '#111'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText(label, lx + lw / 2, 8.5);
+            // the other VFO (dual receive / split): magenta marker; "TX" when split sends there
+            const fB = (q.dualRx || q.splitOn) && q.subRxFrequency ? q.subRxFrequency() : null;
+            const bx = fB ? Math.round(freqToX(fB, W)) + 0.5 : null;
+            if (fB && bx >= 0 && bx <= W) {
+                const [bl, bh] = passband(fB);
+                if (q.dualRx) { sx.fillStyle = 'rgba(224,140,255,0.10)'; sx.fillRect(freqToX(bl, W), 0, freqToX(bh, W) - freqToX(bl, W), H - 14); }
+                sx.strokeStyle = '#e08cff'; sx.setLineDash([4, 3]); sx.beginPath(); sx.moveTo(bx, 14); sx.lineTo(bx, H - 14); sx.stroke(); sx.setLineDash([]);
+                const lb = (q.currentVFO === 'B' ? 'A ' : 'B ') + fmtFreq(fB) + (q.splitOn ? ' TX' : '');
+                sx.font = 'bold 11px "Courier New", monospace';
+                const bw = sx.measureText(lb).width + 10;
+                let bxl = Math.max(0, Math.min(W - bw, bx - bw / 2));
+                if (Math.abs(bxl - Math.max(0, Math.min(W - lw, mx - lw / 2))) < bw) bxl = bx > mx ? Math.min(W - bw, lx + lw + 4) : Math.max(0, lx - bw - 4);
+                sx.fillStyle = '#e08cff'; sx.fillRect(bxl, 1, bw, 14);
+                sx.fillStyle = '#111'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText(lb, bxl + bw / 2, 8.5);
+            } else if (fB && q.spectrumMode === 'iq') {
+                sx.fillStyle = '#e08cff'; sx.font = 'bold 11px "Courier New", monospace'; sx.textBaseline = 'middle';
+                sx.textAlign = fB > st.viewCenter ? 'right' : 'left';
+                sx.fillText((fB > st.viewCenter ? '' : '◀ ') + 'B ' + fmtFreq(fB) + (fB > st.viewCenter ? ' ▶' : ''), fB > st.viewCenter ? W - 4 : 4, 24);
+            }
             if (st.hoverX !== null) {
                 sx.strokeStyle = 'rgba(255,255,255,0.45)'; sx.setLineDash([3, 3]);
                 sx.beginPath(); sx.moveTo(st.hoverX + 0.5, 0); sx.lineTo(st.hoverX + 0.5, H - 14); sx.stroke(); sx.setLineDash([]);
@@ -15738,11 +15988,14 @@ document.addEventListener('DOMContentLoaded', () => {
             drawFreqAxis(cx, SW, 0, 15, false, SH);
             const tx = freqToX(d.dial, SW);
             cx.fillStyle = '#ffd24a'; cx.beginPath(); cx.moveTo(tx - 5, 0); cx.lineTo(tx + 5, 0); cx.lineTo(tx, 7); cx.closePath(); cx.fill();
+            if (fB) { const tb = freqToX(fB, SW); if (tb >= 0 && tb <= SW) { cx.fillStyle = '#e08cff'; cx.beginPath(); cx.moveTo(tb - 5, 0); cx.lineTo(tb + 5, 0); cx.lineTo(tb, 7); cx.closePath(); cx.fill(); } }
 
             if (readout) readout.textContent = fmtFreq(d.dial);
             const lo = st.viewCenter - st.span / 2, hi = st.viewCenter + st.span / 2;
+            const subNote = q.dualRx ? (q.subRxStatus === 'ok' ? ' Second receiver: magenta marker.' : q.subRxStatus ? ` Second receiver: ${q.subRxStatus}.` : '') : '';
             setInfo(d.kind === 'iq'
-                ? `I/Q view ${fmtMHz(lo)}–${fmtMHz(hi)} MHz; re-centres near the edges. The PC receiver plays the ${q.mode} station at the yellow marker; AF Gain sets the volume.`
+                ? (st.zoom > 1 ? `Zoom ×${st.zoom}: ${fmtMHz(lo)}–${fmtMHz(hi)} MHz around the dial. Wheel or −/+ to zoom; shift-click puts VFO B there.` + subNote
+                               : `I/Q view ${fmtMHz(lo)}–${fmtMHz(hi)} MHz; re-centres near the edges. The PC receiver plays the ${q.mode} station at the yellow marker; AF Gain sets the volume.` + subNote)
                 : `Audio view (${q.mode}): ${fmtMHz(lo)}–${fmtMHz(hi)} MHz. Switch Spectrum Mode to I/Q on the Audio & DSP tab for a 48 kHz view.`);
         }
         requestAnimationFrame(frame);
@@ -15756,7 +16009,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 (clickTune.checked ? (q.spectrumMode === 'iq' ? '  (click to tune; the PC receiver plays it)' : '  (click to tune)') : '');
         }
         function onLeave() { st.hoverX = null; hoverEl.textContent = 'Hover over the spectrum to read frequency'; }
+        // shift-click or right-click: put the OTHER VFO there (split / dual receive) – e.g. on the
+        // station the DX just worked, so you call where he is listening
+        function setOtherVfo(e) {
+            if (st.viewCenter === null || !q.connected) return;
+            e.preventDefault();
+            const r = e.currentTarget.getBoundingClientRect();
+            const step = Math.max(10, q.stepSize || 10);
+            const f = Math.round(xToFreq(e.clientX - r.left, r.width) / step) * step;
+            if (!(f > 0)) return;
+            const other = q.currentVFO === 'B' ? 'A' : 'B';
+            q.sendCommand('F' + other + String(f).padStart(11, '0'));
+            if (other === 'B') q.vfoBFreq = f; else q.vfoAFreq = f;
+            hoverEl.textContent = `VFO ${other} → ${fmtFreq(f)}` + (q.splitOn ? ' (you transmit there)' : q.dualRx ? ' (second receiver plays it)' : '');
+            if (typeof q.logCAT === 'function') q.logCAT(`VFO ${other} set to ${fmtMHz(f)} MHz from the spectrum`, 'info');
+        }
         function onClick(e) {
+            if (e.shiftKey) return setOtherVfo(e);
             if (!clickTune.checked || st.viewCenter === null) return;
             if (!q.connected) { hoverEl.textContent = 'Connect the radio to tune'; return; }
             const r = e.currentTarget.getBoundingClientRect();
@@ -15775,11 +16044,48 @@ document.addEventListener('DOMContentLoaded', () => {
             cv.addEventListener('mousemove', onMove);
             cv.addEventListener('mouseleave', onLeave);
             cv.addEventListener('click', onClick);
+            cv.addEventListener('contextmenu', setOtherVfo);
+            cv.addEventListener('wheel', e => {
+                if (q.spectrumMode !== 'iq') return;
+                e.preventDefault();
+                setZoom(e.deltaY < 0 ? st.zoom * 2 : st.zoom / 2);
+            }, { passive: false });
         }
     }
 })();
 </script>
 
+
+<script id="fit-window">
+/* ══ Fit to window: scale the 1400 px front panel so it fits the browser window without scrolling ══ */
+(() => {
+    const box = document.querySelector('.transceiver-container'), btn = document.getElementById('fitToggle');
+    if (!box || !btn) return;
+    let on = true; try { on = localStorage.getItem('qmx_fit_window') !== '0'; } catch (e) {}
+    let busy = false;
+    function apply() {
+        if (busy) return; busy = true;
+        btn.classList.toggle('on', on);
+        const phone = window.innerWidth <= 900;
+        if (!on || phone) { box.style.zoom = ''; document.body.classList.remove('rr-fit'); busy = false; return; }
+        document.body.classList.add('rr-fit');
+        box.style.zoom = '';
+        const r = box.getBoundingClientRect(), title = 34;            // room for the RADIO ROOM title above
+        const z = Math.min(1.6, (window.innerWidth - 16) / r.width, (window.innerHeight - 12 - title) / r.height);
+        box.style.zoom = Math.max(0.5, z).toFixed(3);
+        busy = false;
+    }
+    btn.addEventListener('click', () => { on = !on; try { localStorage.setItem('qmx_fit_window', on ? '1' : '0'); } catch (e) {} apply(); });
+    window.addEventListener('resize', () => requestAnimationFrame(apply));
+    // other tabs have other heights: fit again when the tab or a panel changes
+    document.addEventListener('click', e => { if (e.target.closest('.qmx-tab-btn, .panel-close, .restore-tab, #panelSettingsToggle')) setTimeout(apply, 60); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(apply, 50)); else setTimeout(apply, 50);
+    window.addEventListener('load', () => setTimeout(apply, 200));
+})();
+</script>
+<style id="fit-window-style">
+    body.rr-fit { padding: 34px 8px 6px; align-items: flex-start; min-height: 0; height: 100vh; overflow: hidden; }
+</style>
 
 <script id="night-display">
 /* ══ Day / Night display: dims the whole page and tints it red or amber for night operating ══ */

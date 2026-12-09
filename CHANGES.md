@@ -4,6 +4,17 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## Zoom, dual receive, split, Tune and fit to window (9 Dec 2026)
+
+- **160 m stays after connecting a QMX+:** the band buttons are read from the radio's band table. A stray "?" reply from the last status poll could be taken as the answer for the first slot (160 m on the QMX+), and the real answer was then lost, so 160 m disappeared. The app now waits for the line to go quiet, asks again when the answer is "?", keeps late answers, and shows a band button again whenever the radio is actually on that band.
+- **Fit to window (⤢ Fit, in the tab bar, on by default):** the whole front panel is scaled to the browser window, so there is nothing to scroll. Click it to go back to the fixed size. Phones keep their one-column layout.
+- **TUNE button (VFO & Transmit panel):** a steady carrier for the tuner or an SWR check. It switches to CW, keys the transmitter over CAT, and drops back to receive (and to the previous mode) after 10 seconds, when you click it again, or with Esc.
+- **SPLIT button:** receive on VFO A, transmit on VFO B (FR0 + FT1). VFO B shows as a magenta marker with "TX" in the spectrum.
+- **DUAL RX (I/Q mode):** a second PC receiver plays the other VFO at the same time: VFO A in the left ear and VFO B in the right (or both mixed, or B only), with its own volume, under the waterfall. The other VFO has to be inside the 48 kHz I/Q window (from about 36 kHz below to 12 kHz above the dial).
+- **Shift-click or right-click in the spectrum or waterfall** puts the other VFO there, e.g. on the station the DX just worked, so you call where he is listening.
+- **Zoom (I/Q view):** − / + next to the spectrum source, or the mouse wheel over the spectrum or waterfall, from ×1 (48 kHz) to ×32 (1.5 kHz) around the dial. Zoomed in, the view uses a finer 8192-point FFT (about 6 Hz per bin, Blackman-Harris window), so a CW signal shows as a clear, wide peak and you can see whether you are zero beat or a little off.
+- The VFO B button had two click handlers, so every press sent its commands twice; now once.
+
 ## Waterfall fix (8 Dec 2026)
 
 - **I/Q view no longer goes black at one side while tuning:** when you tuned, the QMX moved its 48 kHz I/Q window with the dial, but the view kept its old scale until the dial came near an edge. Part of the spectrum and waterfall then showed no data and stayed black, and the black strip grew the further you tuned (reported on 80 m, tuning down towards 3500 kHz). The view now follows the I/Q window as soon as it moves, so the band always fills the width, and the waterfall history shifts sideways with it so old signals stay lined up with the scale.
