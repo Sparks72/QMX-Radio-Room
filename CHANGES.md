@@ -4,6 +4,17 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## Band edge stop (9 Dec 2026, 3)
+
+- **No more jump to 160 m when tuning past a band edge:** the QMX switches to its first band (160 m on the QMX+) when it gets a CAT frequency outside its band table. The Radio Room's dial (mouse, wheel and keys) now stops at the band edge and shows "⚠ Band edge" in the frequency display. If the radio was tuned outside the band with its own dial, the first turn of the Radio Room dial brings it back to the nearest edge of that band. The radio's own dial can still go past the edge.
+
+## Day and night display (9 Dec 2026, 2)
+
+- **Day (light)** display: the front panel turns light for daylight or a bright room. The spectrum, waterfall, meter, knobs and frequency display keep their real look.
+- **Night (dark)** display: simply dimmer and calmer, with no colour tint. Red and amber are still there for dark-adapted eyes.
+- The 🌗 button in the tab bar steps **Day → Normal → Night → Day**; Night uses the style chosen under Settings → Day / Night Display → *At night use* (Dark, Red or Amber).
+- *Night automatically* now also has *By day use* (Normal or Day), so the display can switch between a light day and a dark night on its own.
+
 ## Zoom, dual receive, split, Tune and fit to window (9 Dec 2026)
 
 - **160 m stays after connecting a QMX+:** the band buttons are read from the radio's band table. A stray "?" reply from the last status poll could be taken as the answer for the first slot (160 m on the QMX+), and the real answer was then lost, so 160 m disappeared. The app now waits for the line to go quiet, asks again when the answer is "?", keeps late answers, and shows a band button again whenever the radio is actually on that band.
