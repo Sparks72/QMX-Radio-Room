@@ -2005,7 +2005,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 9 Dec 2026 (3)
+            for the QRP Labs QMX · version 9 Dec 2026 (4)
         </p>
     </div>
 	
@@ -8108,7 +8108,8 @@ setBandFrequency(band) {
                 this.bandProbe = true;
                 const found = [];
                 const add = v => { const m = parseInt(v, 10); if (m > 0 && m <= 2200 && !found.includes(m)) found.push(m); };
-                let answered = false;
+                let answered = false, unclear = 0;
+                const slots = [];
                 this._mmOrphans = [];
                 try {
                     // Let the replies to the last poll round arrive first. A stray "?" from one of them
@@ -8123,9 +8124,10 @@ setBandFrequency(band) {
                             const again = await this.queryMM(path);
                             if (again !== undefined) v = again;
                         }
-                        if (v === undefined) { if (!answered) break; else continue; }   // no answer at all: older firmware
+                        slots.push(`${i}:${v === undefined ? '–' : v === null ? '?' : v}`);
+                        if (v === undefined) { if (!answered) break; unclear++; continue; }   // no answer at all: older firmware
                         answered = true;
-                        if (v !== null) add(v);
+                        if (v === null) unclear++; else add(v);
                     }
                     await new Promise(r => setTimeout(r, 200));
                     this._mmOrphans.forEach(add);             // menu answers that arrived late are still real bands
@@ -8135,9 +8137,22 @@ setBandFrequency(band) {
                     this.bandProbe = false;
                     this._mmOrphans = null;
                 }
+                if (slots.length) this.logCAT('Band table: ' + slots.join('  '), 'info');
                 if (!found.length) { this.logCAT('Could not read the band table; showing all bands', 'info'); this.showBands(null); return; }
+                // Hiding a band the radio has is worse than showing one it lacks, so be generous:
+                // 1) bands found on earlier connections (or seen on the radio) are kept
+                let seen = [];
+                try { seen = JSON.parse(localStorage.getItem('qmx_bands_seen') || '[]'); } catch (e) {}
+                seen.forEach(b => { if (!found.includes(b)) found.push(b); });
+                // 2) a QMX+ (160 m or 6 m, or many bands) gets all its bands
+                const QMX_PLUS = [160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6];
+                const plus = found.includes(160) || found.includes(6) || found.length >= 7;
+                if (plus) QMX_PLUS.forEach(b => { if (!found.includes(b)) found.push(b); });
+                try { localStorage.setItem('qmx_bands_seen', JSON.stringify(found)); } catch (e) {}
+                // 3) some slots did not answer clearly and it is not a QMX+: hide nothing
+                if (unclear && !plus) { this.logCAT(`${unclear} band slot(s) did not answer clearly; showing all bands`, 'info'); this.showBands(null); return; }
                 this.showBands(found);
-                this.logCAT(`Bands on this QMX: ${found.slice().sort((a, b) => b - a).map(b => b + 'm').join(', ')}`, 'info');
+                this.logCAT(`Bands on this QMX${plus ? '+' : ''}: ${found.slice().sort((a, b) => b - a).map(b => b + 'm').join(', ')}`, 'info');
             }
 
             // Wait until no reply has come in for `quietMs` (max `maxMs`)
@@ -8156,6 +8171,7 @@ setBandFrequency(band) {
                 const m = parseInt(band, 10);
                 if (!this.supportedBands.includes(m)) {
                     this.supportedBands.push(m);
+                    try { const seen = JSON.parse(localStorage.getItem('qmx_bands_seen') || '[]'); if (!seen.includes(m)) { seen.push(m); localStorage.setItem('qmx_bands_seen', JSON.stringify(seen)); } } catch (e) {}
                     const b = document.querySelector(`.band-btn[data-band="${band}"]`);
                     if (b) b.style.display = '';
                     this.logCAT(`The radio is on ${band}m – showing that band button`, 'info');

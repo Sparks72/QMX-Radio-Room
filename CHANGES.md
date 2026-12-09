@@ -4,6 +4,11 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## 160 m stays for good (9 Dec 2026, 4)
+
+- **160 m could still disappear after connecting a QMX+**, when the radio's answer for the first band slot got lost on the USB line. The band buttons are now generous: a QMX+ (160 m or 6 m found, or 7 or more bands) always gets all its bands; if any slot does not answer clearly on a plain QMX, no band is hidden; and every band found once, or seen on the radio, is remembered for next time.
+- The CAT log now lists the answer of every band slot ("Band table: 0:160 1:80 …"), which helps if a band button is ever missing again.
+
 ## Band edge stop (9 Dec 2026, 3)
 
 - **No more jump to 160 m when tuning past a band edge:** the QMX switches to its first band (160 m on the QMX+) when it gets a CAT frequency outside its band table. The Radio Room's dial (mouse, wheel and keys) now stops at the band edge and shows "⚠ Band edge" in the frequency display. If the radio was tuned outside the band with its own dial, the first turn of the Radio Room dial brings it back to the nearest edge of that band. The radio's own dial can still go past the edge.
