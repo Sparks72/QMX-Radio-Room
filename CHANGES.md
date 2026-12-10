@@ -4,6 +4,13 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## Noise blanker in I/Q mode (10 Dec 2026, 2)
+
+- **New: Noise blanker** (Off / Low / Normal / High), under the waterfall on the Radio tab. It is meant for short, strong pulses such as electric fences, ignition, thermostats and static, and works in I/Q mode only.
+- It works on the whole 48 kHz band before the receive filter and the AGC, so a pulse is cut out while it is still short, and no longer pushes the volume down afterwards. The waterfall gets cleaner too.
+- Strong stations are predicted and subtracted first, so they neither set it off nor hide weaker pulses. The gap is filled with the predicted signal instead of silence.
+- The small readout shows how many pulses per second are being removed. If the noise is not made of short pulses, the blanker pauses itself and says so.
+
 ## TUNE gives a carrier (10 Dec 2026)
 
 - **TUNE switched the radio to transmit but sent no signal.** It used `TX;`, which in CW only puts the QMX into transmit. It now keys down with `KD1;`, so there is a steady carrier for your tuner or an SWR check.

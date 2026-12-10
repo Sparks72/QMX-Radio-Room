@@ -1923,6 +1923,9 @@ SOFTWARE.
         .rd-sub select { min-width: 128px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(224,140,255,0.5); border-radius: 4px; font: inherit; padding: 1px 3px; }
         .rd-sub input[type=range] { width: 70px; accent-color: #e08cff; }
         .fit-toggle.on { background: var(--accent-color); color: #08130d; }
+        .rd-if select { width: 96px; flex: none; margin: 0; padding: 4px 6px; background: #17242c; color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
+        #rdNbInfo { color: #00ff88; min-width: 6.5em; }
+        #rdNbInfo:empty { min-width: 0; }
         .rd-if input { width: 68px; padding: 2px 4px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
     </style>
     <style id="phone-layout">
@@ -2005,7 +2008,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 10 Dec 2026
+            for the QRP Labs QMX · version 10 Dec 2026 (2)
         </p>
     </div>
 	
@@ -2211,6 +2214,9 @@ SOFTWARE.
                         <label class="rd-if" title="How far the QMX I/Q centre sits from the dial frequency">I/Q offset
                             <input type="number" id="rdIfOffset" step="1000" value="12000"> Hz</label>
                         <label class="rd-if" title="Flatten the noise floor in I/Q mode: takes out the broad hump the QMX makes at the I/Q centre and the roll-off at the edges. Narrow signals are left as they are."><input type="checkbox" id="rdIqFlat"> Flat</label>
+                        <label class="rd-if" title="Noise blanker for I/Q mode: cuts out short, strong pulses (electric fence, ignition, thermostats, static) before the receive filter. Start with Normal. High catches weaker pulses, but can roughen strong signals. It does not help against steady noise.">Noise blanker
+                            <select id="rdNb"><option value="off">Off</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+                            <span id="rdNbInfo" role="status"></span></label>
                         <span id="rdIfWarn" class="rd-if-warn" hidden>⚠ QMX uses 12000 — <a href="#" id="rdIfReset">reset</a></span>
                     </div>
                 </div>
@@ -3923,6 +3929,122 @@ window.qmxSerial = function () {
 };
 </script>
    <script>
+   // ══ Noise blanker for I/Q mode ═══════════════════════════════════
+   // For short, strong pulses: electric fences, ignition, thermostats, static.
+   // It works on the full 48 kHz I/Q stream, BEFORE the narrow receive filter,
+   // where a spark is still a millisecond or so long; after a CW or SSB filter it
+   // would be smeared out and could no longer be cut out.
+   //   1. A linear predictor (order 32, refitted every block) learns the signals
+   //      on the band. What it cannot predict is noise and pulses, so strong
+   //      stations do not set the blanker off or hide weaker pulses.
+   //   2. Where that remainder jumps far above its usual level, it is a pulse.
+   //   3. The gap is filled by predicting forwards from before it and backwards
+   //      from after it, so steady signals carry on through instead of clicking.
+   // Output is delayed by 512 samples (11 ms), so a pulse is seen before it is played.
+   class ImpulseBlanker {
+    constructor(block) {
+        this.N = block; this.H = 256; this.D = 512; this.P = 32;
+        const L = this.L = this.H + block + this.D;
+        this.re = new Float64Array(L); this.im = new Float64Array(L);
+        this.er = new Float32Array(L); this.srt = new Float32Array(L >> 2);
+        this.cr = new Float64Array(L); this.ci = new Float64Array(L);
+        this.ar = new Float64Array(this.P + 1); this.ai = new Float64Array(this.P + 1);
+        this.ref = 0; this.duty = 0; this.blocks = 0;
+        this.pulses = 0;            // pulses removed in the last block
+        this.suspended = false;     // too much would be blanked: that is not pulse noise
+    }
+    median(src, from, step) {
+        const s = this.srt; let n = 0;
+        for (let i = from; i < this.L && n < s.length; i += step) s[n++] = src[i];
+        const v = s.subarray(0, n).sort();
+        return v[n >> 1];
+    }
+    // Prediction-error filter from the block itself, pulses limited first.
+    fit() {
+        const { L, P, re, im, cr, ci, er, ar, ai } = this;
+        for (let i = 0; i < L; i++) er[i] = Math.hypot(re[i], im[i]);
+        const lim = 3 * this.median(er, 0, 4) + 1e-12;
+        for (let i = 0; i < L; i++) { const g = er[i] > lim ? lim / er[i] : 1; cr[i] = re[i] * g; ci[i] = im[i] * g; }
+        const rr = new Float64Array(P + 1), ri = new Float64Array(P + 1);
+        for (let k = 0; k <= P; k++) {
+            let a = 0, b = 0;
+            for (let i = k; i < L; i++) { a += cr[i] * cr[i - k] + ci[i] * ci[i - k]; b += ci[i] * cr[i - k] - cr[i] * ci[i - k]; }
+            rr[k] = a; ri[k] = b;
+        }
+        ar.fill(0); ai.fill(0); ar[0] = 1;
+        let e = rr[0] * 1.00001 + 1e-20;
+        const tr = new Float64Array(P + 1), ti = new Float64Array(P + 1);
+        for (let m = 1; m <= P; m++) {
+            let xr = rr[m], xi = ri[m];
+            for (let j = 1; j < m; j++) { xr += ar[j] * rr[m - j] - ai[j] * ri[m - j]; xi += ar[j] * ri[m - j] + ai[j] * rr[m - j]; }
+            const kr = -xr / e, ki = -xi / e;
+            for (let j = 1; j < m; j++) { tr[j] = ar[j] + kr * ar[m - j] + ki * ai[m - j]; ti[j] = ai[j] + ki * ar[m - j] - kr * ai[m - j]; }
+            for (let j = 1; j < m; j++) { ar[j] = tr[j]; ai[j] = ti[j]; }
+            ar[m] = kr; ai[m] = ki;
+            e *= 1 - (kr * kr + ki * ki);
+            if (!(e > 0)) { e = 1e-20; break; }
+        }
+    }
+    fill(a, b) {                       // replace samples a..b-1
+        const { re, im, ar, ai, P, L } = this, n = b - a;
+        const fr = new Float64Array(n), fi = new Float64Array(n), br = new Float64Array(n), bi = new Float64Array(n);
+        for (let k = 0; k < n; k++) {  // forwards: x[n] = -sum a[j] x[n-j]
+            let x = 0, y = 0;
+            for (let j = 1; j <= P; j++) {
+                const q = k - j, u = q >= 0 ? fr[q] : re[a + q], v = q >= 0 ? fi[q] : im[a + q];
+                x -= ar[j] * u - ai[j] * v; y -= ar[j] * v + ai[j] * u;
+            }
+            fr[k] = x; fi[k] = y;
+        }
+        const back = b + P <= L;
+        if (back) for (let k = n - 1; k >= 0; k--) {   // backwards: conjugate coefficients
+            let x = 0, y = 0;
+            for (let j = 1; j <= P; j++) {
+                const q = k + j, u = q < n ? br[q] : re[a + q], v = q < n ? bi[q] : im[a + q];
+                x -= ar[j] * u + ai[j] * v; y -= ar[j] * v - ai[j] * u;
+            }
+            br[k] = x; bi[k] = y;
+        }
+        for (let k = 0; k < n; k++) {
+            const w = back ? 0.5 + 0.5 * Math.cos(Math.PI * (k + 1) / (n + 1)) : 1;
+            re[a + k] = fr[k] * w + br[k] * (1 - w); im[a + k] = fi[k] * w + bi[k] * (1 - w);
+        }
+    }
+    // In place: i[], q[] come back cleaned, 512 samples late. k = threshold.
+    process(i, q, k) {
+        const { N, H, D, P, L, re, im, er, ar, ai } = this;
+        re.copyWithin(0, N); im.copyWithin(0, N);
+        for (let n = 0; n < N; n++) { re[L - N + n] = i[n]; im[L - N + n] = q[n]; }
+        this.pulses = 0;
+        if (++this.blocks > 1) {
+            this.fit();
+            const from = H - 32;
+            for (let n = from; n < L; n++) {
+                let x = re[n], y = im[n];
+                for (let j = 1; j <= P; j++) { x += ar[j] * re[n - j] - ai[j] * im[n - j]; y += ar[j] * im[n - j] + ai[j] * re[n - j]; }
+                er[n] = Math.hypot(x, y);
+            }
+            const med = this.median(er, from, 4);
+            this.ref = !this.ref || med < this.ref ? med : this.ref + (med - this.ref) * 0.2;
+            const hi = k * this.ref, lo = Math.max(2.2, k * 0.5) * this.ref;
+            const PRE = 10, POST = 24, HOLD = 48, MAX = D - P - 8;
+            const gaps = []; let lost = 0;
+            for (let n = H; n < L; n++) {
+                if (!(er[n] > hi)) continue;
+                const a = Math.max(P, n - PRE);
+                if (a >= H + N) break;                   // starts in the look-ahead: next round
+                let last = n;                            // the pulse lasts until it has been quiet for 1 ms
+                for (let m = n + 1; m < L && m - last <= HOLD && m - a < MAX; m++) if (er[m] > lo) last = m;
+                const b = Math.min(L, last + POST, a + MAX);
+                gaps.push([a, b]); lost += b - a; n = b;
+            }
+            this.duty += (Math.min(1, lost / N) - this.duty) * 0.05;      // about 1 second
+            this.suspended = this.duty > 0.3;
+            if (!this.suspended) { for (const [a, b] of gaps) this.fill(a, b); this.pulses = gaps.length; }
+        }
+        for (let n = 0; n < N; n++) { i[n] = re[H + n]; q[n] = im[H + n]; }
+    }
+   }
    class ComplexFFT {
     constructor(size) {
         this.size = size;
@@ -15284,7 +15406,7 @@ async startIQStream() {
         this.inputStream = await this.acquireInputStream(audioConstraints);
         this.inputSource = this.audioContext.createMediaStreamSource(this.inputStream);
 
-        this.iqd = null; this.iqd2 = null; this._iqHi = null; this.spectrumHiReady = false;   // fresh PC receiver state
+        this.iqd = null; this.iqd2 = null; this.iqNb = null; this._iqHi = null; this.spectrumHiReady = false;   // fresh PC receiver state
         // --- SETUP NATIVE FFT ---
         const bufferSize = 2048; 
         // Ensure we use the new class:
@@ -15320,6 +15442,14 @@ async startIQStream() {
                 real[n] = iData[n] - iAvg;
                 imag[n] = qData[n] - qAvg;
             }
+
+            // NOISE BLANKER: on the whole band, before display, filter and AGC
+            const nbK = ({ low: 9, normal: 6, high: 4.5 })[this.nbLevel];
+            if (nbK) {
+                if (!this.iqNb) this.iqNb = new ImpulseBlanker(bufferSize);
+                this.iqNb.process(real, imag, nbK);
+                this.nbCount = (this.nbCount || 0) + this.iqNb.pulses;
+            } else this.iqNb = null;
 
             // zoom view: keep the last 8192 samples for a finer FFT (about 6 Hz per bin)
             if ((this.iqZoom || 1) >= 2) this.iqHiResPush(real, imag);
@@ -15710,6 +15840,26 @@ document.addEventListener('DOMContentLoaded', () => {
         $('rdIfReset')?.addEventListener('click', e => { e.preventDefault(); setIf(12000); });
         // Flat: flatten the I/Q noise floor (on by default)
         const flatBox = $('rdIqFlat');
+        // noise blanker (I/Q mode): level and a small "is it doing anything" readout
+        const nbSel = $('rdNb'), nbInfo = $('rdNbInfo');
+        if (nbSel) {
+            q.nbLevel = store.get('rdNb', 'off'); nbSel.value = q.nbLevel;
+            if (nbSel.selectedIndex < 0) nbSel.value = q.nbLevel = 'off';
+            nbSel.addEventListener('change', () => { q.nbLevel = nbSel.value; q.nbCount = 0; store.set('rdNb', q.nbLevel); });
+            const seen = [];
+            setInterval(() => {
+                let t = '';
+                if (q.nbLevel !== 'off') {
+                    seen.push(q.nbCount || 0); if (seen.length > 5) seen.shift();
+                    const perSec = Math.max(0, seen[seen.length - 1] - seen[0]) / Math.max(1, seen.length - 1);
+                    t = q.spectrumMode !== 'iq' ? 'I/Q mode only'
+                      : !q.isAudioStreaming ? ''
+                      : q.iqNb && q.iqNb.suspended ? 'paused: noise is not short pulses'
+                      : `${perSec < 10 ? perSec.toFixed(1) : Math.round(perSec)} pulses/s`;
+                } else seen.length = 0;
+                if (nbInfo.textContent !== t) nbInfo.textContent = t;
+            }, 1000);
+        }
         q._iqFlat = store.get('rdIqFlat', true);
         if (flatBox) {
             flatBox.checked = q._iqFlat;
@@ -16261,7 +16411,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SETUP_KEYS = [
         'qmxTabbedPanelLayout', 'qmxPanelVisibility',
         'qmx_theme_color', 'qmx_panel_bg_color', 'qmx_panel_opacity',
-        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdIqFlat', 'rdPowerMax', 'rdClickTune',
+        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdIqFlat', 'rdNb', 'rdPowerMax', 'rdClickTune',
         'qmx_display_mode', 'qmx_display_bright', 'qmx_display_auto', 'qmx_night_from', 'qmx_night_to', 'qmx_night_style', 'qmx_day_style'
     ];
     const FORMAT = 'Radio Room for QMX setup';
