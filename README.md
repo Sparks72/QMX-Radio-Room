@@ -22,6 +22,7 @@ A comprehensive web-based control interface for the QMX QRP transceiver, providi
 - **Spectrum and waterfall in real radio frequencies:** an audio view (about 3 kHz) or an I/Q view (48 kHz band scope). Click a station to tune to it.
 - **PC receiver in I/Q mode** (USB, LSB, CW, Digi, AM).
 - **Noise blanker in I/Q mode** for electric fences, ignition and other short pulses.
+- **LED noise filter in I/Q mode**: finds and removes equally spaced noise lines from LED lamps and switch-mode supplies.
 - **Day / night display:** dim red or amber for night operating, a brightness slider, and an optional automatic switch at set times.
 - **Direct frequency entry:** click the frequency display, or just start typing digits.
 - **Share My Setup:** save your layout and settings to a small file for someone else to load.

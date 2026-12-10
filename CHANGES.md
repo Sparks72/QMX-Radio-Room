@@ -4,6 +4,13 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## LED noise filter in I/Q mode (10 Dec 2026, 3)
+
+- **New: LED noise filter**, under the waterfall on the Radio tab (I/Q mode only, off at first). It is meant for noise that shows as a row of equally spaced lines across the band, as from LED lamps, dimmers and switch-mode supplies.
+- It finds the spacing by itself in about 3 seconds, follows it when it drifts, and removes each line with its own narrow filter (about 16 Hz wide). What lies between the lines is left alone. The readout shows the spacing and the number of lines.
+- A signal sitting exactly on one of the lines is weakened too. A line far stronger than its neighbours is taken for a station and left alone.
+- The noise blanker cannot do this job: the pulses come too close together to cut out, and it pauses. Both can be on together.
+
 ## Noise blanker in I/Q mode (10 Dec 2026, 2)
 
 - **New: Noise blanker** (Off / Low / Normal / High), under the waterfall on the Radio tab. It is meant for short, strong pulses such as electric fences, ignition, thermostats and static, and works in I/Q mode only.

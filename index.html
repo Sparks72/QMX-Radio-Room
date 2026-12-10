@@ -1919,12 +1919,15 @@ SOFTWARE.
         .rd-zoom-btn:disabled { opacity: 0.35; cursor: default; }
         .rd-sub { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: #e08cff; }
         .rd-sub[hidden] { display: none; }
-        #radioWaterfallPanel .rd-info { flex: 1 1 auto; min-width: 0; }
+        #radioWaterfallPanel .rd-bar { flex-wrap: wrap; justify-content: flex-start; gap: 5px 16px; }
+        #radioWaterfallPanel .rd-info { flex: 1 1 100%; min-width: 0; }   /* text on its own line, controls below */
         .rd-sub select { min-width: 128px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(224,140,255,0.5); border-radius: 4px; font: inherit; padding: 1px 3px; }
         .rd-sub input[type=range] { width: 70px; accent-color: #e08cff; }
         .fit-toggle.on { background: var(--accent-color); color: #08130d; }
         .rd-if select { width: 96px; flex: none; margin: 0; padding: 4px 6px; background: #17242c; color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
-        #rdNbInfo { color: #00ff88; min-width: 6.5em; }
+        .rd-if input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin: 0; }
+        #rdNbInfo, #rdCombInfo { color: #00ff88; }
+        #rdNbInfo { min-width: 6.5em; }
         #rdNbInfo:empty { min-width: 0; }
         .rd-if input { width: 68px; padding: 2px 4px; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font: inherit; }
     </style>
@@ -2008,7 +2011,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 10 Dec 2026 (2)
+            for the QRP Labs QMX · version 10 Dec 2026 (3)
         </p>
     </div>
 	
@@ -2217,6 +2220,8 @@ SOFTWARE.
                         <label class="rd-if" title="Noise blanker for I/Q mode: cuts out short, strong pulses (electric fence, ignition, thermostats, static) before the receive filter. Start with Normal. High catches weaker pulses, but can roughen strong signals. It does not help against steady noise.">Noise blanker
                             <select id="rdNb"><option value="off">Off</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
                             <span id="rdNbInfo" role="status"></span></label>
+                        <label class="rd-if" title="For I/Q mode: removes noise that shows as a row of equally spaced lines, as from LED lamps, dimmers and switch-mode supplies. It finds the spacing by itself (about 3 seconds) and follows it. A signal sitting exactly on one of the lines is weakened too."><input type="checkbox" id="rdComb"> LED noise filter
+                            <span id="rdCombInfo" role="status"></span></label>
                         <span id="rdIfWarn" class="rd-if-warn" hidden>⚠ QMX uses 12000 — <a href="#" id="rdIfReset">reset</a></span>
                     </div>
                 </div>
@@ -3929,6 +3934,152 @@ window.qmxSerial = function () {
 };
 </script>
    <script>
+   // ══ Regular-noise canceller for I/Q mode ("LED noise") ═══════════
+   // LED drivers, dimmers and switch-mode supplies send pulses at a steady rate. On the
+   // display that is a comb: lines at equal spacing right across the band. Cutting the
+   // pulses out in time would cost too much signal, so the lines themselves are removed:
+   //   1. About every 0.7 s the spectrum is searched for equally spaced lines. The
+   //      spacing and the position are found automatically, nothing has to be set.
+   //   2. Each line gets its own narrow adaptive canceller (about 16 Hz wide) that copies
+   //      the line and subtracts it. All share one spacing and one offset, which are
+   //      corrected every block, so the comb is followed when it drifts.
+   // What lies between the lines is not touched, and it adds no delay. A line that is
+   // far stronger than its neighbours is probably a station, and is left alone.
+   class CombCanceller {
+    constructor(fs) {
+        this.fs = fs; this.M = 16384; this.fft = new ComplexFFT(this.M);
+        this.hr = new Float64Array(this.M); this.hi = new Float64Array(this.M); this.fed = 0; this.have = 0;
+        this.win = new Float64Array(this.M); for (let n = 0; n < this.M; n++) this.win[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / this.M);
+        this.lines = []; this.f0 = 0; this.off = 0; this.miss = 0; this.cand = 0; this.seen = 0; this.odd = 0; this.searches = 0;
+        this.mu = 2 * Math.PI * 8 / fs;
+    }
+    search() {
+        const { M, fs, win, hr, hi } = this, bin = fs / M;
+        const re = new Float32Array(M), im = new Float32Array(M);
+        for (let n = 0; n < M; n++) { re[n] = hr[n] * win[n]; im[n] = hi[n] * win[n]; }
+        this.fft.transform(re, im);
+        const db = new Float32Array(M);                              // -fs/2 .. +fs/2
+        for (let n = 0; n < M; n++) { const k = (n + M / 2) % M; db[n] = 10 * Math.log10(re[k] * re[k] + im[k] * im[k] + 1e-30); }
+        // height above the local noise level (median of about 750 Hz around)
+        const up = new Float32Array(M), B = 32, nb = M / B, med = new Float32Array(nb);
+        for (let b = 0; b < nb; b++) { const a = Math.max(0, Math.min(M - 256, b * B + B / 2 - 128)); med[b] = db.slice(a, a + 256).sort()[128]; }
+        for (let n = 0; n < M; n++) up[n] = db[n] - med[n >> 5];
+        // peaks only: local maxima at least 9 dB up, all counted alike
+        const pk = [], mark = new Uint8Array(M), edge = Math.ceil(300 / bin);
+        for (let n = edge; n < M - edge; n++) if (up[n] > 9 && up[n] >= up[n - 1] && up[n] > up[n + 1] && up[n] >= up[n - 2] && up[n] >= up[n + 2] && up[n] >= up[n - 4] && up[n] >= up[n + 4]) {
+            const d = db[n - 1] - 2 * db[n] + db[n + 1];
+            pk.push({ f: (n - M / 2 + (d ? 0.5 * (db[n - 1] - db[n + 1]) / d : 0)) * bin, db: db[n] }); mark[n] = 1;
+        }
+        if (pk.length < 6 || pk.length > 900) return null;
+        // commonest distance between peaks
+        const lo = Math.round(300 / bin), top = Math.round(7000 / bin), hist = new Float32Array(top + 4);
+        for (let a = 0; a < pk.length; a++) for (let b = a + 1; b < pk.length; b++) {
+            const d = Math.round((pk[b].f - pk[a].f) / bin); if (d > top + 1) break; hist[d]++;
+        }
+        const tries = [];
+        for (let d = lo; d <= top; d++) { const v = hist[d - 1] + hist[d] + hist[d + 1]; tries.push([v, d * bin]); }
+        tries.sort((a, b) => b[0] - a[0]);
+        let best = null; const done = [], from = pk.length > 60 ? pk.slice().sort((a, b) => b.db - a.db).slice(0, 60) : pk;
+        for (const [, g] of tries) {
+            if (done.some(x => Math.abs(x - g) < 2.5 * bin)) continue;
+            done.push(g); if (done.length > 12) break;
+            for (const p of from) {
+                const r = this.fitComb(pk, g, p.f, bin);
+                if (r && (!best || r.score > best.score)) best = r;
+            }
+        }
+        return best;
+    }
+    // grow a comb outwards from one peak, refining spacing and offset by least squares
+    fitComb(pk, f0, off, bin) {
+        const half = this.fs / 2 - 300, near = f => { let a = 0, b = pk.length - 1; while (a < b) { const m = (a + b) >> 1; if (pk[m].f < f) a = m + 1; else b = m; } return a && f - pk[a - 1].f < pk[a].f - f ? pk[a - 1] : pk[a]; };
+        let hit = [];
+        for (const reach of [2, 4, 8, 16, 200]) {
+            hit = []; let s = 0, sk = 0, skk = 0, sf = 0, skf = 0;
+            for (let k = -reach; k <= reach; k++) {
+                const f = off + k * f0; if (f < -half || f > half) continue;
+                const p = near(f); if (Math.abs(p.f - f) > 1.6 * bin) continue;
+                hit.push({ k, db: p.db }); s++; sk += k; skk += k * k; sf += p.f; skf += k * p.f;
+            }
+            if (hit.length < 3) return null;
+            const q = s * skk - sk * sk; f0 = (s * skf - sk * sf) / q; off = (sf - f0 * sk) / s;
+        }
+        const kmin = Math.ceil((-half - off) / f0), kmax = Math.floor((half - off) / f0), all = kmax - kmin + 1;
+        const share = hit.length / all, chance = Math.min(1, pk.length * 3.2 * bin / this.fs);
+        // far more lines in place than chance would give (probability below about 1 in 10^11)
+        if (hit.length < 7 || share < 0.7) return null;
+        const odds = hit.length * Math.log10(share / chance) + (share < 1 ? (all - hit.length) * Math.log10((1 - share) / (1 - chance)) : 0);
+        if (odds < 11) return null;
+        return { f0, off, hit, score: hit.length * share };
+    }
+    setLines(r) {
+        const fsBin = this.fs / this.M;
+        const keep = [];
+        // already following this comb: keep the finer running values, only refresh the list of lines
+        if (this.lines.length && this.f0) {
+            const sh = Math.round((this.off - r.off) / r.f0), far = Math.max(...r.hit.map(h => Math.abs((this.off + (h.k - sh) * this.f0) - (r.off + h.k * r.f0))));
+            if (far < 1.5 * fsBin) { r = { f0: this.f0, off: this.off, hit: r.hit.map(h => ({ k: h.k - sh, db: h.db })), score: r.score }; }
+        }
+        const lv = r.hit.map(h => h.db), old = new Map(this.lines.map(l => [Math.round((l.f - r.off) / r.f0), l]));
+        r.hit.forEach((h, i) => {
+            const nb = []; for (let j = i - 4; j <= i + 4; j++) if (j !== i && j >= 0 && j < lv.length) nb.push(lv[j]);
+            nb.sort((a, b) => a - b);
+            if (h.db > nb[nb.length >> 1] + 15) return;                // a station, not the comb
+            const l = old.get(h.k) || { zr: 0, zi: 0, c: 1, s: 0 };
+            l.k = h.k; l.f = r.off + h.k * r.f0; keep.push(l);
+        });
+        this.lines = keep; this.f0 = r.f0; this.off = r.off;
+    }
+    process(x, y) {                                                   // in place
+        const N = x.length, { M, fs, mu } = this;
+        this.hr.copyWithin(0, N); this.hi.copyWithin(0, N);
+        this.hr.set(x, M - N); this.hi.set(y, M - N);
+        this.have = Math.min(M, this.have + N); this.fed += N;
+        if (this.have === M && this.fed >= 2 * M) {
+            this.fed = 0;
+            this.searches++;
+            const r = this.search();
+            if (r) {
+                // seen three times in a row (about 2 s) before anything is cancelled
+                this.seen = this.cand && Math.abs(this.cand - r.f0) < 2 ? this.seen + 1 : 1;
+                this.cand = r.f0; this.miss = 0;
+                if (this.seen >= 3) this.setLines(r); else if (this.lines.length && ++this.odd >= 3) this.lines = [];
+                if (this.seen >= 3) this.odd = 0;
+            } else if (++this.miss >= 4) { this.lines = []; this.cand = this.f0 = this.seen = 0; }
+        }
+        const L = this.lines; if (!L.length) return;
+        const n0 = L.length, C = new Float64Array(n0), S = new Float64Array(n0), dc = new Float64Array(n0), ds = new Float64Array(n0), zr = new Float64Array(n0), zi = new Float64Array(n0);
+        for (let j = 0; j < n0; j++) { const w = 2 * Math.PI * L[j].f / fs, g = 1 / Math.hypot(L[j].c, L[j].s); C[j] = L[j].c * g; S[j] = L[j].s * g; dc[j] = Math.cos(w); ds[j] = Math.sin(w); zr[j] = L[j].zr; zi[j] = L[j].zi; }
+        // strong clicks must not shake the copies: limit the step
+        let lim = 0; for (let n = 0; n < N; n += 4) lim += Math.abs(x[n]) + Math.abs(y[n]);
+        lim = 6 * lim / (N / 4) + 1e-12;
+        for (let n = 0; n < N; n++) {
+            let a = x[n], b = y[n];
+            for (let j = 0; j < n0; j++) { a -= zr[j] * C[j] - zi[j] * S[j]; b -= zr[j] * S[j] + zi[j] * C[j]; }
+            x[n] = a; y[n] = b;
+            const m = Math.abs(a) + Math.abs(b), g = m > lim ? mu * lim / m : mu; a *= g; b *= g;
+            for (let j = 0; j < n0; j++) {
+                const c = C[j], s = S[j];
+                zr[j] += a * c + b * s; zi[j] += b * c - a * s;
+                C[j] = c * dc[j] - s * ds[j]; S[j] = c * ds[j] + s * dc[j];
+            }
+        }
+        // how far the copies turned in this block = frequency error; one spacing and offset for all
+        const cap = 1.5 * Array.from(zr, (v, j) => Math.hypot(v, zi[j])).sort((a, b) => a - b)[n0 >> 1];   // no single line may lead
+        let s = 0, sk = 0, skk = 0, sf = 0, skf = 0;
+        for (let j = 0; j < n0; j++) {
+            const l = L[j], p = Math.atan2(zi[j] * l.zr - zr[j] * l.zi, zr[j] * l.zr + zi[j] * l.zi), w = Math.min(cap, Math.hypot(zr[j], zi[j]));
+            if (l.zr || l.zi) { const e = p * fs / (2 * Math.PI * N); s += w; sk += w * l.k; skk += w * l.k * l.k; sf += w * e; skf += w * l.k * e; }
+            l.zr = zr[j]; l.zi = zi[j]; l.c = C[j]; l.s = S[j];
+        }
+        const q = s * skk - sk * sk;
+        if (q > 0) {
+            const b = (s * skf - sk * sf) / q, a = (sf - b * sk) / s, g = 0.3;
+            this.f0 += g * b; this.off += g * a;
+            for (const l of L) l.f = this.off + l.k * this.f0;
+        }
+    }
+   }
    // ══ Noise blanker for I/Q mode ═══════════════════════════════════
    // For short, strong pulses: electric fences, ignition, thermostats, static.
    // It works on the full 48 kHz I/Q stream, BEFORE the narrow receive filter,
@@ -15406,7 +15557,7 @@ async startIQStream() {
         this.inputStream = await this.acquireInputStream(audioConstraints);
         this.inputSource = this.audioContext.createMediaStreamSource(this.inputStream);
 
-        this.iqd = null; this.iqd2 = null; this.iqNb = null; this._iqHi = null; this.spectrumHiReady = false;   // fresh PC receiver state
+        this.iqd = null; this.iqd2 = null; this.iqNb = null; this.iqComb = null; this._iqHi = null; this.spectrumHiReady = false;   // fresh PC receiver state
         // --- SETUP NATIVE FFT ---
         const bufferSize = 2048; 
         // Ensure we use the new class:
@@ -15442,6 +15593,12 @@ async startIQStream() {
                 real[n] = iData[n] - iAvg;
                 imag[n] = qData[n] - qAvg;
             }
+
+            // LED NOISE: equally spaced lines from regular pulses, removed line by line
+            if (this.combOn) {
+                if (!this.iqComb) this.iqComb = new CombCanceller(this.audioContext?.sampleRate || 48000);
+                this.iqComb.process(real, imag);
+            } else this.iqComb = null;
 
             // NOISE BLANKER: on the whole band, before display, filter and AGC
             const nbK = ({ low: 9, normal: 6, high: 4.5 })[this.nbLevel];
@@ -15840,6 +15997,19 @@ document.addEventListener('DOMContentLoaded', () => {
         $('rdIfReset')?.addEventListener('click', e => { e.preventDefault(); setIf(12000); });
         // Flat: flatten the I/Q noise floor (on by default)
         const flatBox = $('rdIqFlat');
+        // LED noise filter (I/Q mode)
+        const combBox = $('rdComb'), combInfo = $('rdCombInfo');
+        if (combBox) {
+            q.combOn = combBox.checked = !!store.get('rdComb', false);
+            const show = () => {
+                const c = q.iqComb, t = !q.combOn ? '' : q.spectrumMode !== 'iq' ? 'I/Q mode only' : !q.isAudioStreaming || !c ? ''
+                    : c.lines.length ? `${Math.round(c.f0)} Hz, ${c.lines.length} lines`
+                    : c.seen || c.searches < 5 ? 'searching…' : 'no regular lines found';
+                if (combInfo.textContent !== t) combInfo.textContent = t;
+            };
+            combBox.addEventListener('change', () => { q.combOn = combBox.checked; store.set('rdComb', q.combOn); show(); });
+            setInterval(show, 1000);
+        }
         // noise blanker (I/Q mode): level and a small "is it doing anything" readout
         const nbSel = $('rdNb'), nbInfo = $('rdNbInfo');
         if (nbSel) {
@@ -16411,7 +16581,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SETUP_KEYS = [
         'qmxTabbedPanelLayout', 'qmxPanelVisibility',
         'qmx_theme_color', 'qmx_panel_bg_color', 'qmx_panel_opacity',
-        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdIqFlat', 'rdNb', 'rdPowerMax', 'rdClickTune',
+        'qmxStepSize', 'rdDialRate', 'rdIfOffset', 'rdIqFlat', 'rdNb', 'rdComb', 'rdPowerMax', 'rdClickTune',
         'qmx_display_mode', 'qmx_display_bright', 'qmx_display_auto', 'qmx_night_from', 'qmx_night_to', 'qmx_night_style', 'qmx_day_style'
     ];
     const FORMAT = 'Radio Room for QMX setup';
