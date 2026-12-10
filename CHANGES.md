@@ -4,6 +4,11 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+## TUNE gives a carrier (10 Dec 2026)
+
+- **TUNE switched the radio to transmit but sent no signal.** It used `TX;`, which in CW only puts the QMX into transmit. It now keys down with `KD1;`, so there is a steady carrier for your tuner or an SWR check.
+- **The carrier always comes off:** after 10 seconds, on a second click, with Esc, with the RX button, when you disconnect, and when the page is closed. During TUNE the radio's own CAT timeout is also switched on as a backup.
+
 ## S-meter reads correctly (9 Dec 2026, 5)
 
 - **The S-meter read far too low:** a signal that filled the QMX's own S-meter showed only about S5. The radio reports its S-meter in dB above S0 (6 dB per S-unit, S9 = 54 dB), but the app treated the number as part of a 0 to 255 scale. Both meters and the Quick Controls reading now use the radio's own scale: 24 dB reads S4, 54 dB reads S9, 74 dB reads S9+20.

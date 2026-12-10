@@ -2005,7 +2005,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 9 Dec 2026 (5)
+            for the QRP Labs QMX · version 10 Dec 2026
         </p>
     </div>
 	
@@ -5220,6 +5220,7 @@ document.getElementById('vfoSwap').addEventListener('click', async () => {
                     }
                 });
                 document.getElementById('rxBtn').addEventListener('click', async () => {
+                    if (this.tuning) { this.stopTune(); return; }
                     if (this.connected) {
                         await this.sendCommand('RX');
                         this.transmitting = false;
@@ -8208,6 +8209,7 @@ setBandFrequency(band) {
             }
 
             async disconnectSerial() {
+                if (this.tuning) await this.stopTune();   // never leave the carrier on
                 try {
                     this.connected = false;
                     this.showBands(null);          // next radio may have other bands
@@ -15014,6 +15016,7 @@ initSplitDualTune() {
     if (vol) { vol.value = this.subRxVol; vol.addEventListener('input', () => { this.subRxVol = +vol.value; try { localStorage.setItem('rdSubVol', vol.value); } catch (e) {} }); }
     $('tuneBtn')?.addEventListener('click', () => this.tuning ? this.stopTune() : this.startTune());
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.tuning) this.stopTune(); }, true);
+    window.addEventListener('pagehide', () => { if (this.tuning) this.sendCommand('KD0;RX'); });   // closing the page: key up
 }
 setSplitUi(on) {
     this.splitOn = !!on;
@@ -15026,7 +15029,7 @@ subRxFrequency() {
 }
 async startTune() {
     if (!this.connected) { this.logCAT('Connect the radio first', 'error'); return; }
-    if (this.tuning) return;
+    if (this.tuning || this.tuneStopping) return;
     let secs = 10; try { secs = Math.max(3, Math.min(60, +(localStorage.getItem('rdTuneSecs') || 10))); } catch (e) {}
     this.tuning = true;
     this.tuneRestoreMode = this.mode !== 'CW' ? this.mode : null;
@@ -15036,7 +15039,14 @@ async startTune() {
         if (cw) cw.click(); else await this.sendCommand('MD3');
         await new Promise(r => setTimeout(r, 250));
     }
-    await this.sendCommand('TX');
+    // TX; only puts the radio into transmit, without a signal. In CW the carrier
+    // is a key-down: KD1; (KD0; = key up). KD works in CW only.
+    // QB1; = the radio's own CAT timeout: if this page is closed or the PC hangs
+    // while the carrier is on, the radio should go back to receive by itself.
+    if (this.tuning) await this.sendCommand('QB1');
+    if (!this.tuning) return;                 // stopped while the mode was changing
+    await this.sendCommand('KD1');
+    if (!this.tuning) { await this.tuneKeyUp(); return; }
     this.transmitting = true; this.updateTXStatus && this.updateTXStatus();
     this.logCAT(`TUNE: carrier on for up to ${secs} s (click TUNE or press Esc to stop)`, 'info');
     let left = secs;
@@ -15047,11 +15057,16 @@ async startTune() {
         if (left <= 0) this.stopTune(); else btn.textContent = `TUNE ${left}`;
     }, 1000);
 }
+async tuneKeyUp() {
+    await this.sendCommand('KD0');
+    await this.sendCommand('RX');
+    await this.sendCommand('QB0');            // CAT timeout off again, as set at connect
+}
 async stopTune() {
     if (!this.tuning) return;
     clearInterval(this.tuneTimer); this.tuneTimer = null;
-    this.tuning = false;
-    try { await this.sendCommand('RX'); } catch (e) {}
+    this.tuning = false; this.tuneStopping = true;
+    try { await this.tuneKeyUp(); } catch (e) {}
     this.transmitting = false; this.updateTXStatus && this.updateTXStatus();
     const btn = document.getElementById('tuneBtn');
     btn.classList.remove('tuning'); btn.textContent = 'TUNE';
@@ -15061,6 +15076,7 @@ async stopTune() {
         if (m) m.click();
         this.tuneRestoreMode = null;
     }
+    this.tuneStopping = false;
     this.logCAT('TUNE: carrier off', 'info');
 }
 // --- START: I/Q Spectrum Mode Functions ---
