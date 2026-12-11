@@ -5,7 +5,7 @@
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
 
-## RADE V1 digital voice (12 Dec 2026)
+## RADE V1 digital voice (11 Dec 2026, 2)
 
 - **New: 📡 RADE tab.** FreeDV's RADE V1 digital voice, transmit and receive, inside Radio Room. It is the RADE V1 Transceiver (sparks72.github.io/rade-tx) with everything it has: Transmit / End over (Space), Esc to unkey, the safety limit, decoding with SNR and offset, Hear the rig, the waterfall, FreeDV band buttons, scan, and saving or decoding recordings.
 - **It uses Radio Room's connection to the QMX.** There is no second Connect: keying, tuning, the sideband (LSB below 10 MHz, USB above), RF gain and volume all go through Radio Room, and RADE follows the rig's replies too. Connect the radio on the Radio tab first.
