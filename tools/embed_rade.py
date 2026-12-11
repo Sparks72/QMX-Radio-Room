@@ -107,7 +107,12 @@ $('outSel').addEventListener('change', () => { if ($('outSel').value) toRigMissi
 page = rep(page, '''async function startOver(){
   if (tx.on || !E) return;''', GUARD + '''async function startOver(){
   if (tx.on || !E) return;
-  if (toRigMissing()) return;''')
+  if (toRigMissing()) return;
+  if (window.parent !== window && $('usePtt').checked && !writer){        // inside Radio Room, with no CAT: nothing would key the rig
+    $('engine').textContent = 'The QMX is not connected, so it cannot be keyed: press Connect Serial on Radio Room’s Radio tab first.';
+    $('engine').className = 'err';
+    return;
+  }''')
 page = rep(page, '''async function playFile(){
   if (!fileRade || tx.on) return;''', '''async function playFile(){
   if (!fileRade || tx.on) return;
