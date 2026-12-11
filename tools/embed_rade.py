@@ -35,9 +35,17 @@ if (RR){
   const rrNotConnected = () => catNote('Connect the radio in Radio Room first (Connect Serial on the Radio tab).', 'err');
   const bridgeOn = () => {
     port = { radioRoom: true }; catIsBridge = false; catGotReply = false; catLink = 'Using Radio Room’s connection';
+    const bare = id => ($(id).value || '').replace(/;/g, '').trim().toUpperCase();
     writer = { write: async bytes => {
       const t = new TextDecoder().decode(bytes);
-      for (const c of t.split(';')){ const k = c.trim(); if (k) await RR.sendCommand(k); }
+      for (const c of t.split(';')){
+        const k = c.trim(); if (!k) continue;
+        // Radio Room's own speakers would play the band, our own signal included, while
+        // RADE transmits: mute them on key, as Radio Room does for its own transmit.
+        if (k.toUpperCase() === bare('keyCmd')) { try { RR.muteAudioOutput(); } catch {} }
+        await RR.sendCommand(k);
+        if (k.toUpperCase() === bare('unkeyCmd')) { try { RR.unmuteAudioOutput(); } catch {} }
+      }
     } };
     RR.radeReplyHook = r => { try { catReply(r); } catch {} };
     catNote(catLink, 'ok');

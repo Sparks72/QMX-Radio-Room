@@ -11,6 +11,7 @@ Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 - **It uses Radio Room's connection to the QMX.** There is no second Connect: keying, tuning, the sideband (LSB below 10 MHz, USB above), RF gain and volume all go through Radio Room, and RADE follows the rig's replies too. Connect the radio on the Radio tab first.
 - **Still one file.** RADE, engine and all, is inside index.html (now about 14.6 MB), so Radio Room works the same from GitHub Pages or from a copy on disk. The RADE engines only start the first time the RADE tab is opened.
 - **Esc anywhere in Radio Room** ends a RADE over and unkeys at once.
+- **Radio Room's speakers are muted while RADE transmits** (as for Radio Room's own transmit), so you don't hear the band and your own signal at full volume during an over.
 - If Radio Room's own audio is running while RADE is in use, a **Stop Radio Room's audio** button appears, so the band is not heard twice (RADE has its own "Hear the rig").
 - **Licences** for the RADE parts (rade_c, Opus, FARGAN; BSD) are shown in the RADE tab. tools/embed_rade.py puts a new rade-tx release into index.html.
 
