@@ -4453,6 +4453,8 @@ this.updatePowerMeter();
                     this.catLogElement = document.getElementById('catLog');
                     
                     this.loadLayout();
+                    // tidy a saved layout with two panels in one top-row box (once the tab has its size)
+                    setTimeout(() => { try { if (this.keepTopRowSingle()) this.saveLayout(); } catch (e) {} }, 800);
                     this.loadLastFrequencies();
                     this.loadStepSize();					// NEW: Call new method to load frequencies
                     this.frequency = this.lastFrequencies[this.band]; // NEW: Set initial frequency from saved state
@@ -6351,9 +6353,10 @@ initDraggablePanels() {
                 dragClass: 'sortable-drag',
                 disabled: self.panelsLocked,
                 onStart() { self.isDraggingPanel = true; },
-                onEnd() {
+                onEnd(evt) {
                     self.isDraggingPanel = false;
                     document.querySelectorAll('.qmx-tab-btn').forEach(b => b.classList.remove('tab-drag-hover'));
+                    self.keepTopRowSingle(evt && evt.item);
                     self.saveLayout();
                 }
             });
@@ -6464,6 +6467,45 @@ updatePanelLockUI() {
         lockText.textContent = 'Panels Unlocked';
         toggleBtn.title = 'Click to lock panels in place';
     }
+}
+
+// The top row of the Radio tab has a fixed height: one panel per box. A second panel
+// dropped there goes to the lower box with the most free room, so nothing is cut off.
+keepTopRowSingle(dropped) {
+    const grid = document.querySelector('.radio-grid');
+    if (!grid || getComputedStyle(grid).display !== 'grid') return false;   // phone layout: one column
+    const TOP = ['radio-c-serial', 'radio-c-mode', 'radio-c-vfo', 'radio-c-lcd', 'radio-c-meter'];
+    const LOW = ['radio-c-auto', 'radio-c-gain', 'radio-c-right', 'radio-c-display'];
+    const visible = cell => [...cell.querySelectorAll(':scope > .panel')].filter(p => p.style.display !== 'none');
+    const freeRoom = cell => {
+        const ps = visible(cell);
+        const used = ps.reduce((h, p) => h + p.offsetHeight, 0) + Math.max(0, ps.length - 1) * 12;
+        return cell.clientHeight - used;
+    };
+    let moved = false;
+    TOP.forEach(id => {
+        const cell = document.getElementById(id);
+        if (!cell) return;
+        let ps = visible(cell);
+        while (ps.length > 1) {
+            // move the panel just dropped here, else the last one
+            const p = (dropped && ps.includes(dropped)) ? dropped : ps[ps.length - 1];
+            let best = document.getElementById('radio-c-auto'), bestRoom = -Infinity;
+            if (grid.clientHeight > 0) {
+                LOW.forEach(lid => {
+                    const c = document.getElementById(lid);
+                    if (c) { const r = freeRoom(c); if (r > bestRoom) { bestRoom = r; best = c; } }
+                });
+            }
+            if (!best) return;
+            best.appendChild(p);
+            moved = true;
+            const name = p.querySelector('h3')?.textContent.trim() || p.id;
+            this.logCAT?.(`${name}: a top-row box holds one panel, moved to a lower box`, 'info');
+            ps = visible(cell);
+        }
+    });
+    return moved;
 }
 
 		   saveLayout() {
