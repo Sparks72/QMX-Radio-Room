@@ -59,8 +59,35 @@ if (RR){
   }, 1000);
   let up0 = false; try { up0 = !!(RR.connected && RR.writer); } catch {}
   if (up0) bridgeOn(); else rrNotConnected();
+  // the tab was opened on purpose: find the audio devices without waiting for a click
+  setTimeout(() => { if ($('outSel').disabled && !tx.on) findDevices(); }, 1500);
 }
 '''
+# Never transmit with no "To rig" device chosen: the browser would send RADE to the
+# default output (the speakers) at full level, and the rig would get nothing.
+GUARD = r'''
+function toRigMissing(){
+  const v = $('outSel').value;
+  if (!v) {
+    $('engine').textContent = 'Choose the audio devices first: click “Find audio devices”, then set To rig to the QMX. '
+      + 'Without it, RADE would go to your speakers instead of the radio.';
+    $('engine').className = 'err';
+    return true;
+  }
+  if ($('engine').textContent.startsWith('Choose the audio devices')){ $('engine').textContent = 'RADE V1 encoder ready.'; $('engine').className = 'ok'; }
+  return false;
+}
+$('outSel').addEventListener('change', () => { if ($('outSel').value) toRigMissing(); });
+'''
+page = rep(page, '''async function startOver(){
+  if (tx.on || !E) return;''', GUARD + '''async function startOver(){
+  if (tx.on || !E) return;
+  if (toRigMissing()) return;''')
+page = rep(page, '''async function playFile(){
+  if (!fileRade || tx.on) return;''', '''async function playFile(){
+  if (!fileRade || tx.on) return;
+  if (toRigMissing()) return;''')
+
 page = rep(page, '''// never leave the rig keyed
 window.addEventListener('pagehide', () => { unkeyRig(); });''', BRIDGE + '''// never leave the rig keyed
 window.addEventListener('pagehide', () => { unkeyRig(); });''')
