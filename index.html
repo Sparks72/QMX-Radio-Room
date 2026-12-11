@@ -896,9 +896,10 @@ SOFTWARE.
 }
 /* --- END: Autotune Button Style --- */
 /* CW Filter panel (Radio tab): quick bandwidth keys */
-#cwFilterPanel #cwfDspBtn { width: 100%; margin-bottom: 8px; }
-#cwFilterPanel .cwf-widths { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#cwFilterPanel .cwf-w { padding: 8px 4px; font-size: 0.9em; font-weight: bold; }
+#cwFilterPanel #cwfDspBtn { width: 100%; margin-bottom: 6px; }
+/* as many columns as the width allows, so it also fits a short top-row box */
+#cwFilterPanel .cwf-widths { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; }
+#cwFilterPanel .cwf-w { padding: 7px 2px; font-size: 0.85em; font-weight: bold; min-width: 0; }
 #cwFilterPanel .btn.cwf-active {
     background: var(--button-active);
     color: #000;
