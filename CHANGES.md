@@ -9,6 +9,7 @@ Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 - **New: CW Filter panel**, under Autotune on the Radio tab. It has a DSP FILTER ON/OFF key and one key for each bandwidth (300, 250, 200, 150, 100, 75 and 50 Hz), so there is no need to go to Audio & DSP to change the width.
 - Picking a width in CW also switches the filter on. The lit key shows the width in use. Outside CW the keys are greyed out.
 - It works the same filter as Audio & DSP → CW DSP Filter, so both places always agree. It can be moved like the other panels, and hidden under Settings → Panel Visibility.
+- The CONNECTED / DISCONNECTED line and the clock have moved from the VFO & Transmit panel to the Connection panel, so they stay with the Connect button wherever the panels are placed.
 - **Mode changed on the radio itself** (with its own buttons) now switches the CW DSP filter off and on just as the Mode keys do. Before, the filter could stay on in SSB.
 
 ## LED noise filter in I/Q mode (10 Dec 2026, 3)

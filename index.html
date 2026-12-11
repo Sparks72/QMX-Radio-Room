@@ -2062,6 +2062,13 @@ SOFTWARE.
                     <p style="margin:0;font-size:0.85em;opacity:0.8;line-height:1.4">QMX by USB<br><span style="font-size:0.9em">(virtual COM port)</span></p>
                 </div>
                 <button id="connectBtn" class="btn btn-primary" style="margin-top:10px;">Connect</button>
+                <div class="status-bar radio-status" style="margin-top:10px; padding:0;">
+                    <div class="status-indicator">
+                        <div class="status-dot" id="statusDot"></div>
+                        <span class="status-text disconnected" id="statusText">DISCONNECTED</span>
+                    </div>
+                    <div id="currentTime"></div>
+                </div>
             
 						
 			
@@ -2081,13 +2088,6 @@ SOFTWARE.
             </div>
             <div class="radio-cell" id="radio-c-vfo">
                 <div class="panel" id="vfoPanel">
-                <div class="status-bar radio-status">
-                    <div class="status-indicator">
-                        <div class="status-dot" id="statusDot"></div>
-                        <span class="status-text disconnected" id="statusText">DISCONNECTED</span>
-                    </div>
-                    <div id="currentTime"></div>
-                </div>
                 <h3>VFO &amp; Transmit</h3>
                 <div class="controls-grid vfo-grid3">
                     <button class="btn btn-primary" id="vfoA">VFO A</button> 
