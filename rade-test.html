@@ -134,6 +134,7 @@ SOFTWARE.
         #qmxtab-rade .rade-cat { font-weight: 700; white-space: nowrap; padding: 6px 10px; border-radius: 8px; }
         #qmxtab-rade .rade-cat.ok { color: var(--accent-color); border: 1px solid var(--accent-color); }
         #qmxtab-rade .rade-cat.no { color: #2a1a00; background: #ffb020; }
+        #qmxtab-rade .rade-cat.tx { color: #fff; background: #c0392b; }
         #qmxtab-rade .rade-licbox { max-height: 300px; overflow: auto; padding: 10px 14px; border-radius: 10px; background: rgba(0,0,0,0.35); }
         #qmxtab-rade .rade-licbox pre { margin: 0; white-space: pre-wrap; font-size: 0.75em; line-height: 1.4; }
         #qmxtab-rade #radeFrameWrap { position: relative; height: 780px; border-radius: 10px; overflow: hidden; background: #10131a; }
@@ -16158,11 +16159,24 @@ document.addEventListener('DOMContentLoaded', () => {
             const b = $('radeStopRrAudio'), q = window.qmxInterface;
             if (b) b.style.display = (made && q && q.isAudioStreaming) ? '' : 'none';
             const c = $('radeCatState'), up = !!(q && q.connected && q.writer);
-            if (c) {
-                c.textContent = up ? '● QMX connected: RADE can key it' : 'QMX not connected: press Connect Serial on the Radio tab';
-                c.className = 'rade-cat ' + (up ? 'ok' : 'no');
+            // the QMX's own readings (PC = output power in tenths of a watt, SW = SWR), whoever keyed it
+            if (q && !q.__radeMeters) {
+                q.__radeMeters = { w: 0, swr: 0 };
+                const pw = q.updatePowerMeter, sw = q.updateSWRMeter;
+                q.updatePowerMeter = function (t) { q.__radeMeters.w = (+t || 0) / 10; return pw.apply(this, arguments); };
+                q.updateSWRMeter = function (v) { q.__radeMeters.swr = +v || 0; return sw.apply(this, arguments); };
             }
-        }, 1000);
+            if (c) {
+                const m = q && q.__radeMeters;
+                if (up && q.transmitting) {
+                    c.textContent = '● TRANSMITTING: ' + (m ? m.w.toFixed(1) : '0.0') + ' W' + (m && m.swr ? ' · SWR ' + m.swr.toFixed(1) : '');
+                    c.className = 'rade-cat tx';
+                } else {
+                    c.textContent = up ? '● QMX connected: RADE can key it' : 'QMX not connected: press Connect Serial on the Radio tab';
+                    c.className = 'rade-cat ' + (up ? 'ok' : 'no');
+                }
+            }
+        }, 400);
         // Esc anywhere in Radio Room ends a RADE over and unkeys at once
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
