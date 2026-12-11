@@ -84,6 +84,10 @@ page = rep(page, '''    const s = await navigator.mediaDevices.getUserMedia({ au
     $('engine').className = 'err';
   }''')
 
+# The ordinary arrow over the tuning knob, not a hand.
+page = rep(page, '#knob{position:absolute;inset:0;border-radius:50%;cursor:grab;', '#knob{position:absolute;inset:0;border-radius:50%;cursor:default;')
+page = rep(page, '#knob:active{cursor:grabbing}', '#knob:active{cursor:default}')
+
 # Never transmit with no "To rig" device chosen: the browser would send RADE to the
 # default output (the speakers) at full level, and the rig would get nothing.
 GUARD = r'''
