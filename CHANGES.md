@@ -4,6 +4,17 @@
 
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
+
+## RADE V1 digital voice (12 Dec 2026)
+
+- **New: 📡 RADE tab.** FreeDV's RADE V1 digital voice, transmit and receive, inside Radio Room. It is the RADE V1 Transceiver (sparks72.github.io/rade-tx) with everything it has: Transmit / End over (Space), Esc to unkey, the safety limit, decoding with SNR and offset, Hear the rig, the waterfall, FreeDV band buttons, scan, and saving or decoding recordings.
+- **It uses Radio Room's connection to the QMX.** There is no second Connect: keying, tuning, the sideband (LSB below 10 MHz, USB above), RF gain and volume all go through Radio Room, and RADE follows the rig's replies too. Connect the radio on the Radio tab first.
+- **Loaded only when needed.** The RADE engine is large (rade.html, 13.9 MB), so it is downloaded the first time the RADE tab is opened, never otherwise.
+- **Esc anywhere in Radio Room** ends a RADE over and unkeys at once.
+- If Radio Room's own audio is running while RADE is in use, a **Stop Radio Room's audio** button appears, so the band is not heard twice (RADE has its own "Hear the rig").
+- Works from sparks72.github.io. Opened from disk, RADE cannot reach Radio Room's connection (the browser keeps the two files apart); key with VOX there.
+- Licences for RADE (rade_c, Opus, FARGAN; BSD) are in RADE-THIRD-PARTY-LICENSES.md. tools/make_rade_html.py rebuilds rade.html from a new rade-tx release.
+
 ## CW Filter keys on the Radio tab (11 Dec 2026)
 
 - **New: CW Filter panel**, under Autotune on the Radio tab. It has a DSP FILTER ON/OFF key and one key for each bandwidth (300, 250, 200, 150, 100, 75 and 50 Hz), so there is no need to go to Audio & DSP to change the width.

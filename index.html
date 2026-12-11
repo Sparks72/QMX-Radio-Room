@@ -126,6 +126,15 @@ SOFTWARE.
             display: none;
             padding-top: 12px;
         }
+        #qmxtab-rade .rade-host { display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+        #qmxtab-rade .rade-bar { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 10px;
+                                 background: var(--panel-bg, rgba(0,0,0,0.25)); border: 1px solid rgba(255,255,255,0.12); font-size: 0.9em; }
+        #qmxtab-rade .rade-bar-text { flex: 1; line-height: 1.4; }
+        #qmxtab-rade .rade-warn { color: #ff9500; }
+        #qmxtab-rade .rade-lic { color: var(--accent-color); font-size: 0.85em; }
+        #qmxtab-rade #radeFrameWrap { position: relative; height: 780px; border-radius: 10px; overflow: hidden; background: #10131a; }
+        #qmxtab-rade #radeFrame { width: 100%; height: 100%; border: 0; display: block; }
+        #qmxtab-rade .rade-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #828b9d; }
         .qmx-tab-page.active {
             display: block;
         }
@@ -2024,7 +2033,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 11 Dec 2026
+            for the QRP Labs QMX · version 12 Dec 2026
         </p>
     </div>
 	
@@ -2041,6 +2050,7 @@ SOFTWARE.
         <button class="qmx-tab-btn" data-tab="qmxtab-cw">🔑 CW &amp; Voice</button>
         <button class="qmx-tab-btn" data-tab="qmxtab-log">📋 Log &amp; Memory</button>
         <button class="qmx-tab-btn" data-tab="qmxtab-settings">⚙️ Settings</button>
+        <button class="qmx-tab-btn" data-tab="qmxtab-rade" title="RADE V1 digital voice (FreeDV)">📡 RADE</button>
         <span class="tabbar-spacer"></span>
         <label class="tabbar-bright" title="Screen brightness"><span aria-hidden="true">🔅</span>
             <input type="range" id="tabBright" min="15" max="100" step="5" value="100" aria-label="Screen brightness"></label>
@@ -3318,6 +3328,23 @@ SOFTWARE.
             </div>
         </div>
     </div><!-- /qmxtab-settings -->
+
+    <!-- ══════════════════════════════════════════════════
+         TAB 6 – RADE V1 digital voice (rade.html, loaded the first time this tab opens)
+    ══════════════════════════════════════════════════ -->
+    <div class="qmx-tab-page" id="qmxtab-rade">
+        <div class="rade-host">
+            <div class="rade-bar">
+                <div class="rade-bar-text"><strong>RADE V1 digital voice</strong>: FreeDV's radio autoencoder, running in your browser.
+                    It keys and tunes the QMX through Radio Room's connection; audio goes through the QMX's USB sound card.
+                    <span id="radeFileNote" class="rade-warn"></span></div>
+                <button type="button" class="btn" id="radeStopRrAudio" style="display:none"
+                        title="Radio Room's own audio is playing the band as well; RADE has its own 'Hear the rig'">Stop Radio Room's audio</button>
+                <a class="rade-lic" href="RADE-THIRD-PARTY-LICENSES.md" target="_blank" rel="noopener">Licences</a>
+            </div>
+            <div id="radeFrameWrap"><div class="rade-loading" id="radeLoading">Loading RADE: about 10 MB, only the first time…</div></div>
+        </div>
+    </div><!-- /qmxtab-rade -->
 
 </div><!-- /transceiver-container -->
 
@@ -8798,6 +8825,7 @@ setBandFrequency(band) {
 
  processResponse(response) {
             this.logCAT(response, 'rx');
+            if (this.radeReplyHook) { try { this.radeReplyHook(response); } catch (e) { } }   // the RADE tab follows the rig too
             this._lastRx = Date.now();
             // a menu (MM) query is waiting for its answer
             if (this._mmWait && (response.startsWith('MM') || response === '?')) {
@@ -15869,6 +15897,47 @@ document.addEventListener('DOMContentLoaded', () => {
    </script>
 
 
+
+<script id="rade-tab">
+/* RADE tab: rade.html (the RADE V1 transceiver, 13.9 MB with its engine) is loaded
+   into the tab the first time it is opened, so nobody downloads it who does not use it.
+   It reaches Radio Room's CAT connection through window.parent.qmxInterface. */
+(() => {
+    const $ = id => document.getElementById(id);
+    let made = false;
+    function load() {
+        if (made) return;
+        made = true;
+        const f = document.createElement('iframe');
+        f.id = 'radeFrame';
+        f.title = 'RADE V1 transceiver';
+        f.allow = 'microphone; serial; speaker-selection; autoplay';
+        f.src = 'rade.html';
+        f.addEventListener('load', () => { const l = $('radeLoading'); if (l) l.remove(); });
+        $('radeFrameWrap').appendChild(f);
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelector('.qmx-tab-btn[data-tab="qmxtab-rade"]')?.addEventListener('click', load);
+        if (location.protocol === 'file:') {
+            const n = $('radeFileNote');
+            if (n) n.textContent = ' Opened from disk: RADE cannot use Radio Room\'s connection here, so key with VOX, or use Radio Room from sparks72.github.io.';
+        }
+        $('radeStopRrAudio')?.addEventListener('click', () => {
+            const q = window.qmxInterface;
+            if (q && q.isAudioStreaming) (document.getElementById('rdStreamBtn') || document.getElementById('stopStreamBtn'))?.click();
+        });
+        setInterval(() => {
+            const b = $('radeStopRrAudio'), q = window.qmxInterface;
+            if (b) b.style.display = (made && q && q.isAudioStreaming) ? '' : 'none';
+        }, 1000);
+        // Esc anywhere in Radio Room ends a RADE over and unkeys at once
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            try { $('radeFrame')?.contentWindow?.radeEmergency?.(); } catch (err) { }
+        }, true);
+    });
+})();
+</script>
 
 <script id="radio-tab-displays">
 /* ══════════════════════════════════════════════════════════════════
