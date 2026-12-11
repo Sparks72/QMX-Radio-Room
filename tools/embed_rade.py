@@ -63,6 +63,27 @@ if (RR){
   setTimeout(() => { if ($('outSel').disabled && !tx.on) findDevices(); }, 1500);
 }
 '''
+# Read the device list while the microphone is still open. Chrome only gives device
+# names while capture is running or the permission is remembered; opened from disk it
+# is not remembered, so stopping first left nameless "audioinput 1" entries.
+page = rep(page, '''    const s = await navigator.mediaDevices.getUserMedia({ audio: true });   // labels need permission
+    s.getTracks().forEach(t => t.stop());
+  } catch (e){
+    $('engine').textContent = 'Microphone permission is needed: ' + e.message; $('engine').className = 'err'; return;
+  }
+  const all = await navigator.mediaDevices.enumerateDevices();''', '''    var permStream = await navigator.mediaDevices.getUserMedia({ audio: true });   // labels need permission
+  } catch (e){
+    $('engine').textContent = 'Microphone permission is needed: ' + e.message; $('engine').className = 'err'; return;
+  }
+  let all;
+  try { all = await navigator.mediaDevices.enumerateDevices(); }   // while the microphone is open, so the names are given
+  finally { permStream.getTracks().forEach(t => t.stop()); }
+  if (all.some(d => d.kind === 'audioinput') && !all.some(d => d.label)){
+    $('engine').textContent = 'Chrome did not give the names of the sound devices, so the QMX cannot be told from your speakers. '
+      + 'Click the padlock or tune icon left of the address, set Microphone to Allow, reload, and open the RADE tab again.';
+    $('engine').className = 'err';
+  }''')
+
 # Never transmit with no "To rig" device chosen: the browser would send RADE to the
 # default output (the speakers) at full level, and the rig would get nothing.
 GUARD = r'''
