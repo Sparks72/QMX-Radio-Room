@@ -895,6 +895,18 @@ SOFTWARE.
     font-weight: bold;
 }
 /* --- END: Autotune Button Style --- */
+/* CW Filter panel (Radio tab): quick bandwidth keys */
+#cwFilterPanel #cwfDspBtn { width: 100%; margin-bottom: 8px; }
+#cwFilterPanel .cwf-widths { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#cwFilterPanel .cwf-w { padding: 8px 4px; font-size: 0.9em; font-weight: bold; }
+#cwFilterPanel .btn.cwf-active {
+    background: var(--button-active);
+    color: #000;
+    box-shadow: 0 0 10px rgba(0,255,136,0.5);
+}
+#cwFilterPanel .btn.cwf-chosen { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+#cwFilterPanel .cwf-status { text-align: center; font-size: 0.75em; opacity: 0.8; margin-top: 6px; }
+#cwFilterPanel.cwf-not-cw .cwf-widths, #cwFilterPanel.cwf-not-cw #cwfDspBtn { opacity: 0.45; }
 /* 1. ANIMATED LCD SCANLINES - Add to CSS */
 .frequency-display.lcd-panel::before {
     content: "";
@@ -2011,7 +2023,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 10 Dec 2026 (3)
+            for the QRP Labs QMX · version 11 Dec 2026
         </p>
     </div>
 	
@@ -2175,6 +2187,20 @@ SOFTWARE.
 
     
 </div>
+                <div class="panel" id="cwFilterPanel">
+                    <h3>CW Filter</h3>
+                    <button class="btn btn-secondary" id="cwfDspBtn" title="Switch the CW DSP filter on or off (same as Audio &amp; DSP → CW DSP Filter)">DSP FILTER OFF</button>
+                    <div class="cwf-widths" id="cwfWidths">
+                        <button class="btn btn-secondary cwf-w" data-bw="300">300</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="250">250</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="200">200</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="150">150</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="100">100</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="75">75</button>
+                        <button class="btn btn-secondary cwf-w" data-bw="50">50</button>
+                    </div>
+                    <div class="cwf-status" id="cwfStatus">CW mode only</div>
+                </div>
             </div>
             <div class="radio-cell" id="radio-c-display">
                 <div class="panel" id="radioSpectrumPanel">
@@ -3099,6 +3125,10 @@ SOFTWARE.
         <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
             <input type="checkbox" class="panel-toggle" data-panel="modePanel" checked>
             Mode
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <input type="checkbox" class="panel-toggle" data-panel="cwFilterPanel" checked>
+            CW Filter
         </label>
         <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
             <input type="checkbox" class="panel-toggle" data-panel="bandPanel" checked>
@@ -5631,7 +5661,17 @@ console.log('Freq:',freqMHz);
                     '7': 'CW', '6': 'DIGI', '5': 'AM'
                 };
                 if (modeMap[catMode]) {
+                    const previousMode = this.mode;
                     this.mode = modeMap[catMode];
+                    if (previousMode !== this.mode && (previousMode === 'CW' || this.mode === 'CW')) {
+                        // mode changed on the radio itself: same CW DSP handling as the mode keys
+                        if (this.isAudioStreaming && this.cwDspEnabled) {
+                            if (this.mode === 'CW') this.enableCwDspProcessing();
+                            else this.disableCwDspProcessing();
+                        }
+                        this.updateCwDspStatus();
+                        this.updateSpectrumBandwidth();
+                    }
                     document.querySelectorAll('.mode-btn').forEach(btn => {
                         btn.classList.remove('active');
                         if (btn.dataset.mode === this.mode) {
@@ -6774,6 +6814,32 @@ initCwDsp() {
             this.updateSpectrumBandwidth();
         });
         
+        // CW Filter panel on the Radio tab: it drives the same select and checkbox,
+        // so the two places always agree.
+        document.getElementById('cwfDspBtn')?.addEventListener('click', () => {
+            if (this.mode !== 'CW') { this.logCAT('CW DSP filter: switch to CW first', 'error'); return; }
+            enableCwDspCheckbox.checked = !enableCwDspCheckbox.checked;
+            enableCwDspCheckbox.dispatchEvent(new Event('change'));
+        });
+        document.querySelectorAll('#cwFilterPanel .cwf-w').forEach(btn => {
+            btn.addEventListener('click', () => {
+                cwBandwidthSelect.value = btn.dataset.bw;
+                cwBandwidthSelect.dispatchEvent(new Event('change'));
+                // picking a width in CW also switches the filter on
+                if (this.mode === 'CW' && !enableCwDspCheckbox.checked) {
+                    enableCwDspCheckbox.checked = true;
+                    enableCwDspCheckbox.dispatchEvent(new Event('change'));
+                }
+            });
+        });
+        // a new panel goes straight under Autotune, also in a layout saved before it existed
+        try {
+            const saved = JSON.parse(localStorage.getItem('qmxTabbedPanelLayout') || 'null');
+            const known = saved && Object.values(saved).some(ids => Array.isArray(ids) && ids.includes('cwFilterPanel'));
+            const step = document.getElementById('stepPanel'), cwf = document.getElementById('cwFilterPanel');
+            if (!known && step && cwf) step.after(cwf);
+        } catch (e) { /* keep default place */ }
+
         // Initialize UI state
         this.updateCwDspStatus();
         
@@ -7013,6 +7079,7 @@ connectDirectAudioRouting() {
 }
 
 updateCwDspStatus() {
+    this.syncCwFilterPanel();
     const statusElement = document.getElementById('cwDspStatus');
     if (!statusElement) return;
     
@@ -7026,6 +7093,26 @@ updateCwDspStatus() {
         statusElement.textContent = 'DSP Filter: OFF';
         statusElement.style.color = '#888';
     }
+}
+
+syncCwFilterPanel() {
+    const panel = document.getElementById('cwFilterPanel');
+    if (!panel) return;
+    const isCw = this.mode === 'CW';
+    const on = !!this.cwDspEnabled && isCw;
+    panel.classList.toggle('cwf-not-cw', !isCw);
+    const dspBtn = document.getElementById('cwfDspBtn');
+    if (dspBtn) {
+        dspBtn.textContent = on ? 'DSP FILTER ON' : 'DSP FILTER OFF';
+        dspBtn.classList.toggle('cwf-active', on);
+    }
+    panel.querySelectorAll('.cwf-w').forEach(b => {
+        const sel = parseInt(b.dataset.bw) === this.cwBandwidth;
+        b.classList.toggle('cwf-active', sel && on);
+        b.classList.toggle('cwf-chosen', sel && !on);
+    });
+    const st = document.getElementById('cwfStatus');
+    if (st) st.textContent = !isCw ? 'CW mode only' : on ? `${this.cwBandwidth} Hz wide` : 'Filter off';
 }
 
 updateSpectrumBandwidth() {
