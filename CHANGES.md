@@ -5,6 +5,11 @@
 Changes from `QRM_Fusion_Tabbed1.html` to `QRM_Fusion_Tabbed2.html`.
 
 
+## Quieter spectrum and waterfall, focus back to the logger (12 Dec 2026)
+
+- **New: Smoothing (Low / Med / High)** under the spectrum on the Radio tab. It averages the noise over time, so the spectrum line and the waterfall are calmer and weak signals stand out from a darker background. Med is the new default; Low is the old, livelier look. The choice is remembered.
+- **New: Focus back to logger.** Clicking a station in the spectrum or waterfall brings the browser to the front, so N1MM Logger+ (or any other program) loses the keyboard. With this ticked, and the small helper `tools/RadioRoom-FocusBack.ahk` running on the PC (needs the free AutoHotkey v2), the program you were using gets the keyboard back straight after the click. A web page cannot switch Windows programs by itself, which is why the helper is needed. Off by default.
+
 ## RADE V1 digital voice (11 Dec 2026, 2)
 
 - **New: 📡 RADE tab.** FreeDV's RADE V1 digital voice, transmit and receive, inside Radio Room. It is the RADE V1 Transceiver (sparks72.github.io/rade-tx) with everything it has: Transmit / End over (Space), Esc to unkey, the safety limit, decoding with SNR and offset, Hear the rig, the waterfall, FreeDV band buttons, scan, and saving or decoding recordings.

@@ -1929,6 +1929,9 @@ SOFTWARE.
         .rd-scale { display: block; width: 100%; height: 26px; }
         .rd-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; font-size: 0.72em; }
         .rd-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+        #radioSpectrumPanel .rd-bar { flex-wrap: wrap; gap: 5px 12px; }
+        .rd-bar-left { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; }
+        .rd-avg { display: inline-flex; align-items: center; gap: 6px; }
         .rd-hover { font-family: 'Courier New', monospace; color: var(--accent-color); text-align: right; }
         .rd-info { color: #b8c4ce; line-height: 1.35; }
         .rd-if { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; color: #b8c4ce; }
@@ -2040,7 +2043,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 12 Dec 2026 · RADE test 2
+            for the QRP Labs QMX · version 12 Dec 2026 · test 3
         </p>
     </div>
 	
@@ -2239,7 +2242,17 @@ SOFTWARE.
                     </h3>
                     <div class="rd-canvas-wrap rd-spectrum-wrap"><canvas id="rdSpectrumCanvas"></canvas></div>
                     <div class="rd-bar">
-                        <label class="rd-check"><input type="checkbox" id="rdClickTune" checked> Click-to-tune (spectrum &amp; waterfall)</label>
+                        <span class="rd-bar-left">
+                            <label class="rd-check"><input type="checkbox" id="rdClickTune" checked> Click-to-tune (spectrum &amp; waterfall)</label>
+                            <label class="rd-check" title="After you click a station, give the keyboard back to the program you were using before (for example N1MM Logger+). Needs the small helper RadioRoom-FocusBack.ahk running on your PC: a web page cannot switch Windows programs by itself."><input type="checkbox" id="rdFocusBack"> Focus back to logger</label>
+                            <span class="rd-avg">Smoothing
+                                <span class="rd-seg" role="group" aria-label="Smoothing" title="Quieter spectrum and waterfall: averages the noise over time. High is the calmest; Low is the old, livelier look.">
+                                    <button type="button" class="rd-seg-btn" data-avg="low">Low</button>
+                                    <button type="button" class="rd-seg-btn" data-avg="med">Med</button>
+                                    <button type="button" class="rd-seg-btn" data-avg="high">High</button>
+                                </span>
+                            </span>
+                        </span>
                         <span class="rd-hover" id="rdHover">Hover over the spectrum to read frequency</span>
                     </div>
                 </div>
@@ -16514,7 +16527,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // source switch and start/stop, driving the existing Spectrum Mode selector and stream code
         const modeSel = $('spectrumMode'), streamBtn = $('rdStreamBtn');
-        document.querySelectorAll('.rd-seg-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.rd-seg-btn[data-src]').forEach(b => b.addEventListener('click', () => {
             if (!modeSel || modeSel.value === b.dataset.src) return;
             modeSel.value = b.dataset.src;
             modeSel.dispatchEvent(new Event('change'));     // restarts a running stream in the new mode
@@ -16530,7 +16543,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         function syncControls() {
             const src = modeSel ? modeSel.value : q.spectrumMode;
-            document.querySelectorAll('.rd-seg-btn').forEach(b => {
+            document.querySelectorAll('.rd-seg-btn[data-src]').forEach(b => {
                 const on = b.dataset.src === src;
                 b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
@@ -16543,10 +16556,39 @@ document.addEventListener('DOMContentLoaded', () => {
         setInterval(syncControls, 400);
         clickTune.addEventListener('change', () => store.set('rdClickTune', clickTune.checked));
 
+        // Smoothing: how much the spectrum line and the waterfall are averaged over time.
+        //   sp = weight of the newest spectrum frame, wf = the same for the waterfall line,
+        //   calm = dB the waterfall's dark end is raised, so the averaged noise sits darker.
+        const AVG = { low: { sp: 0.45, wf: 1, calm: 0 }, med: { sp: 0.25, wf: 0.45, calm: 3 }, high: { sp: 0.12, wf: 0.25, calm: 6 } };
+        let avgKey = store.get('rdSmoothing', 'med'); if (!AVG[avgKey]) avgKey = 'med';
+        const avgBtns = document.querySelectorAll('.rd-seg-btn[data-avg]');
+        function syncAvg() {
+            avgBtns.forEach(b => { const on = b.dataset.avg === avgKey; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        }
+        avgBtns.forEach(b => b.addEventListener('click', () => { avgKey = b.dataset.avg; store.set('rdSmoothing', avgKey); syncAvg(); }));
+        syncAvg();
+
+        // Focus back: after a click on a station, the page title carries a short marker. The helper
+        // RadioRoom-FocusBack.ahk (AutoHotkey, on the PC) sees it and switches back to the window
+        // that was active before, e.g. N1MM Logger+. A web page cannot do that by itself.
+        const focusBox = $('rdFocusBack');
+        if (focusBox) {
+            focusBox.checked = !!store.get('rdFocusBack', false);
+            focusBox.addEventListener('change', () => store.set('rdFocusBack', focusBox.checked));
+        }
+        const BASE_TITLE = document.title.replace(/^↩ /, '');
+        let focusTimer = 0;
+        function giveFocusBack() {
+            if (!focusBox || !focusBox.checked) return;
+            document.title = '↩ ' + BASE_TITLE;
+            clearTimeout(focusTimer);
+            focusTimer = setTimeout(() => { document.title = BASE_TITLE; }, 1500);
+        }
+
         const st = {
             viewCenter: null, span: null, kind: '', raw: null, smooth: null,
             floor: -110, top: -40, hoverX: null, lastT: 0, info: '', analyserBuf: null,
-            zoom: 1, zoomKey: ''
+            zoom: 1, zoomKey: '', wfAvg: null
         };
         // zoom (I/Q view): x1 = whole 48 kHz, up to x32 = 1.5 kHz around the dial
         const ZOOMS = [1, 2, 4, 8, 16, 32];
@@ -16757,10 +16799,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // values per screen column
             const raw = columnValues(d, W);
-            if (!st.smooth || st.smooth.length !== W) st.smooth = Float32Array.from(raw);
+            const av = AVG[avgKey];
+            if (!st.smooth || st.smooth.length !== W) { st.smooth = Float32Array.from(raw); st.wfAvg = Float32Array.from(raw); }
             else for (let x = 0; x < W; x++) {
-                const v = raw[x], s = st.smooth[x];
-                st.smooth[x] = isNaN(v) ? NaN : isNaN(s) ? v : s * 0.55 + v * 0.45;
+                const v = raw[x], s = st.smooth[x], w = st.wfAvg[x];
+                st.smooth[x] = isNaN(v) ? NaN : isNaN(s) ? v : s * (1 - av.sp) + v * av.sp;
+                st.wfAvg[x] = isNaN(v) ? NaN : isNaN(w) ? v : w * (1 - av.wf) + v * av.wf;
             }
             // automatic levels: noise floor near the bottom, strongest signal near the top.
             // Audio view: judge only inside the passband.
@@ -16838,11 +16882,12 @@ document.addEventListener('DOMContentLoaded', () => {
             // waterfall: scroll down one line, paint the newest line on top
             const WW = wf.width, WH = wf.height;
             wx.drawImage(wf, 0, 0, WW, WH - 1, 0, 1, WW, WH - 1);
-            const row = wx.createImageData(WW, 1), px = row.data, range = st.top - st.floor;
+            const row = wx.createImageData(WW, 1), px = row.data;
+            const wfFloor = st.floor + av.calm, range = Math.max(10, st.top - wfFloor);
             for (let x = 0; x < WW; x++) {
-                const v = raw[Math.min(W - 1, Math.floor(x * W / WW))], o = x * 4;
+                const v = st.wfAvg[Math.min(W - 1, Math.floor(x * W / WW))], o = x * 4;
                 if (isNaN(v)) { px[o] = 4; px[o + 1] = 9; px[o + 2] = 18; px[o + 3] = 255; continue; }
-                const i = Math.max(0, Math.min(255, Math.round((v - st.floor) / range * 255))) * 3;
+                const i = Math.max(0, Math.min(255, Math.round((v - wfFloor) / range * 255))) * 3;
                 px[o] = LUT[i]; px[o + 1] = LUT[i + 1]; px[o + 2] = LUT[i + 2]; px[o + 3] = 255;
             }
             wx.putImageData(row, 0, 0);
@@ -16888,6 +16933,7 @@ document.addEventListener('DOMContentLoaded', () => {
             q.sendCommand('F' + other + String(f).padStart(11, '0'));
             if (other === 'B') q.vfoBFreq = f; else q.vfoAFreq = f;
             hoverEl.textContent = `VFO ${other} → ${fmtFreq(f)}` + (q.splitOn ? ' (you transmit there)' : q.dualRx ? ' (second receiver plays it)' : '');
+            giveFocusBack();
             if (typeof q.logCAT === 'function') q.logCAT(`VFO ${other} set to ${fmtMHz(f)} MHz from the spectrum`, 'info');
         }
         function onClick(e) {
@@ -16902,6 +16948,7 @@ document.addEventListener('DOMContentLoaded', () => {
             q.updateDisplay();
             q.setFrequencyAndRestoreGain(f);
             if (typeof q.logCAT === 'function') q.logCAT(`Click-to-tune: ${fmtMHz(f)} MHz`, 'info');
+            giveFocusBack();
             // In the I/Q view the overview stays: the PC receiver plays the station on the dial.
             // (Press AUDIO to hear the radio's own audio instead.)
             if (q.spectrumMode === 'iq') hoverEl.textContent = `Tuned to ${fmtFreq(f)}; the PC receiver is playing it`;
