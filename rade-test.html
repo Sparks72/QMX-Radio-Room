@@ -3346,6 +3346,8 @@ SOFTWARE.
                     It keys and tunes the QMX through Radio Room's connection; audio goes through the QMX's USB sound card.
 </div>
                 <span id="radeCatState" class="rade-cat"></span>
+                <button type="button" class="btn" id="radeToneBtn"
+                        title="The QMX sends its own two-tone test signal (700 + 1900 Hz) for 5 seconds, without the PC's audio. Shows whether its SSB transmit gives power. Afterwards its SSB input is set back to PC/USB audio for RADE.">Test tone 5 s</button>
                 <button type="button" class="btn" id="radeStopRrAudio" style="display:none"
                         title="Radio Room's own audio is playing the band as well; RADE has its own 'Hear the rig'">Stop Radio Room's audio</button>
                 <button type="button" class="btn" id="radeLicBtn" aria-expanded="false" aria-controls="radeLicBox">Licences</button>
@@ -16147,6 +16149,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.addEventListener('DOMContentLoaded', () => {
         document.querySelector('.qmx-tab-btn[data-tab="qmxtab-rade"]')?.addEventListener('click', load);
+        // QMX two-tone test: SS1 (test tone) + TX, 5 s, then RX + SS0 (PC/USB audio, as RADE needs)
+        let toneTimer = null;
+        async function toneStop() {
+            const q = window.qmxInterface, b = $('radeToneBtn');
+            clearTimeout(toneTimer); toneTimer = null;
+            if (q && q.connected) { try { await q.sendCommand('RX'); await q.sendCommand('SS0'); } catch (e) { } }
+            if (b) { b.textContent = 'Test tone 5 s'; b.classList.remove('btn-danger'); }
+        }
+        $('radeToneBtn')?.addEventListener('click', async () => {
+            const q = window.qmxInterface, b = $('radeToneBtn');
+            if (toneTimer) { toneStop(); return; }
+            if (!q || !q.connected) { alert('Connect the QMX on the Radio tab first.'); return; }
+            try { $('radeFrame')?.contentWindow?.radeEmergency?.(); } catch (e) { }   // never over a RADE over
+            await q.sendCommand('SS1');
+            await q.sendCommand('TX');
+            b.textContent = 'Stop tone'; b.classList.add('btn-danger');
+            toneTimer = setTimeout(toneStop, 5000);
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && toneTimer) toneStop(); }, true);
         $('radeLicBtn')?.addEventListener('click', () => {
             const box = $('radeLicBox'), b = $('radeLicBtn');
             box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden));
