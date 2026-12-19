@@ -2043,7 +2043,7 @@ SOFTWARE.
             RADIO ROOM
         </h1>
         <p style="margin: 0; font-size: 0.7em; color: #888; font-style: italic;">
-            for the QRP Labs QMX · version 13 Dec 2026
+            for the QRP Labs QMX · version 19 Dec 2026
         </p>
     </div>
 	
@@ -2112,7 +2112,7 @@ SOFTWARE.
                 <div class="controls-grid vfo-grid3">
                     <button class="btn btn-primary" id="vfoA">VFO A</button> 
                     <button class="btn btn-secondary" id="vfoB">VFO B</button>
-                    <button class="btn btn-secondary" id="splitBtn" title="Split: receive on VFO A, transmit on VFO B (FR0 + FT1)">SPLIT</button>
+                    <button class="btn btn-secondary" id="splitBtn" title="Split: receive on VFO A, transmit on VFO B (SP1). The QMX can only split this way round.">SPLIT</button>
                     <button class="btn btn-secondary" id="txBtn">TX</button> 
                     <button class="btn btn-primary" id="rxBtn">RX</button>
                     <button class="btn btn-secondary" id="tuneBtn" title="Tune: a steady carrier for your tuner/ATU or SWR check (switches to CW, keys down, drops back automatically). Click again or press Esc to stop.">TUNE</button>
@@ -5640,6 +5640,7 @@ document.getElementById('stepSize').addEventListener('change', (e) => {
                 document.getElementById('vfoA').addEventListener('click', async () => {
     this.selectVFO('A');
     if (this.connected) {
+        if (this.splitOn) await this.sendCommand('SP0');   // leaving split
         await this.sendCommand('FR0');  // Select VFO A for RX
         await this.sendCommand('FT0');  // Select VFO A for TX
         this.setSplitUi(false);
@@ -5651,6 +5652,7 @@ document.getElementById('stepSize').addEventListener('change', (e) => {
 document.getElementById('vfoB').addEventListener('click', async () => {
     this.selectVFO('B');
     if (this.connected) {
+        if (this.splitOn) await this.sendCommand('SP0');   // leaving split
         await this.sendCommand('FR1');  // Select VFO B for RX
         await this.sendCommand('FT1');  // Select VFO B for TX
         this.setSplitUi(false);
@@ -15661,12 +15663,14 @@ initSplitDualTune() {
         if (!this.connected) { this.logCAT('Connect the radio first', 'error'); return; }
         const on = !this.splitOn;
         if (on) {
+            // The QMX splits with SP1 (or FT2): receive VFO A, transmit VFO B. FR0 + FT1 does not split it,
+            // and it cannot split the other way round, so VFO A is selected first.
             if (this.currentVFO === 'B') { this.selectVFO('A'); }
             await this.sendCommand('FR0');      // receive on A
-            await this.sendCommand('FT1');      // transmit on B
+            await this.sendCommand('SP1');      // split on: transmit on B
             await this.sendCommand('FB');
         } else {
-            await this.sendCommand('FT0');
+            await this.sendCommand('SP0');      // split off
         }
         this.setSplitUi(on);
         this.logCAT(on ? 'Split ON: receive VFO A, transmit VFO B' : 'Split OFF', 'info');
